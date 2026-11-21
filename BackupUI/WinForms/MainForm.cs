@@ -13,6 +13,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using System.Collections.Generic;
 
 
 namespace SecureServerBackup.WinForms
@@ -1299,16 +1300,16 @@ namespace SecureServerBackup.WinForms
 					SelectedVolumes = selectedVolumes
 				};
 			}
-
-			System.Collections.Generic.IReadOnlyList<string> items = await Task.Run(() =>
-				RestoreWorkflowHelper.GetBackupItemsForRestorePoint(selectedRestorePoint));
+			using var cts = new CancellationTokenSource();
+			System.Collections.Generic.IReadOnlyList<BackupFileEntry> items = await Task.Run(() =>
+				RestoreWorkflowHelper.ListArchiveContentsAsync(selectedRestorePoint.FilePath, selectedRestorePoint.ImageIndex, cts.Token));// GetBackupItemsForRestorePoint(selectedRestorePoint));
 			if (items.Count == 0)
 			{
 				CustomDialogService.ShowWarning(this, "No selectable files or folders were found for the selected restore point.", "Restore Items Unavailable");
 				return null;
 			}
 
-			using var itemForm = new RestoreItemSelectionForm(backup, selectedRestorePoint);
+			using var itemForm = new RestoreItemSelectionForm(backup, selectedRestorePoint, items.ToList());
 			if (itemForm.ShowDialog(this) != DialogResult.OK || itemForm.SelectedItems.Count == 0)
 			{
 				return null;
@@ -1324,7 +1325,7 @@ namespace SecureServerBackup.WinForms
 			};
 		}
 
-		private RestoreSelectionContext? PromptForRestoreSelection(AvailableBackupInfo backup, bool requireAlternateDestination)
+		private async Task<RestoreSelectionContext?> PromptForRestoreSelection(AvailableBackupInfo backup, bool requireAlternateDestination)
 		{
 			using var restorePointForm = new RestorePointSelectionForm(backup);
 			if (restorePointForm.ShowDialog(this) != DialogResult.OK || restorePointForm.SelectedRestorePoint == null)
@@ -1393,15 +1394,15 @@ namespace SecureServerBackup.WinForms
 					SelectedVolumes = selectedVolumes
 				};
 			}
-
-			System.Collections.Generic.IReadOnlyList<string> items = RestoreWorkflowHelper.GetBackupItemsForRestorePoint(selectedRestorePoint);
+			using var cts = new CancellationTokenSource();
+			List<BackupFileEntry> items = await RestoreWorkflowHelper.ListArchiveContentsAsync(selectedRestorePoint.FilePath, selectedRestorePoint.ImageIndex, cts.Token);
 			if (items.Count == 0)
 			{
 				CustomDialogService.ShowWarning(this, "No selectable files or folders were found for the selected restore point.", "Restore Items Unavailable");
 				return null;
 			}
 
-			using var itemForm = new RestoreItemSelectionForm(backup, selectedRestorePoint);
+			using var itemForm = new RestoreItemSelectionForm(backup, selectedRestorePoint, items);
 			if (itemForm.ShowDialog(this) != DialogResult.OK || itemForm.SelectedItems.Count == 0)
 			{
 				return null;

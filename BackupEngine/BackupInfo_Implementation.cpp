@@ -19,7 +19,7 @@ namespace {
     bool IsArchiveFilePath(const std::wstring& path) {
         std::wstring extension = fs::path(path).extension().wstring();
         return _wcsicmp(extension.c_str(), L".ssb") == 0 ||
-               _wcsicmp(extension.c_str(), L".wim") == 0;
+            _wcsicmp(extension.c_str(), L".wim") == 0;
     }
 
     // Context for the enumerate-without-extract approach
@@ -75,7 +75,8 @@ namespace {
                 std::wstring child = dir + L"\\" + fd.cFileName;
                 if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
                     RemoveDirTree(child);
-                } else {
+                }
+                else {
                     DeleteFileW(child.c_str());
                 }
             } while (FindNextFileW(hFind, &fd));
@@ -123,7 +124,8 @@ namespace {
 
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
                 EnumerateFilesWin32(dir + L"\\" + fd.cFileName, relPath, outFiles);
-            } else {
+            }
+            else {
                 // Skip metadata files
                 if (wcscmp(fd.cFileName, L"backup_metadata.dat") != 0 &&
                     wcscmp(fd.cFileName, L"backup_info.txt") != 0) {
@@ -188,9 +190,105 @@ namespace {
 
         return true;
     }
+
+    struct EnumContext {
+        HANDLE hImage;
+        std::wstring currentDir;
+        FileEntryCallback callback;
+    };
+
+    static HRESULT CALLBACK NativeEnumCallback(
+        _In_     PWIM_FIND_DATA pFindFileData,
+        _In_     PWIM_ENUM_FILE pEnumFile,
+        _In_opt_ PVOID          pEnumContext)
+    {
+        auto* ctx = static_cast<EnumContext*>(pEnumContext);
+        const wchar_t* name = pFindFileData->cFileName;
+        const DWORD attrs = pFindFileData->dwFileAttributes;
+
+        if (wcscmp(name, L".") == 0 || wcscmp(name, L"..") == 0) {
+            return S_OK;
+        }
+
+        // Skip junctions, symlinks, and other reparse points
+        if (attrs & FILE_ATTRIBUTE_REPARSE_POINT) {
+            return S_OK;
+        }
+
+        std::wstring fullPath = ctx->currentDir;
+        if (fullPath.back() != L'\\') {
+            fullPath += L'\\';
+        }
+        fullPath += name;
+
+        const bool isDir = (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        const unsigned long long fileSize =
+            (static_cast<unsigned long long>(pFindFileData->nFileSizeHigh) << 32) |
+            pFindFileData->nFileSizeLow;
+
+        // Notify C#; non-zero return continues, 0 cancels enumeration
+        if (ctx->callback && !ctx->callback(fullPath.c_str(), fileSize, attrs, isDir ? 1 : 0)) {
+            return E_ABORT;
+        }
+
+        if (isDir) {
+            EnumContext subCtx{ ctx->hImage, fullPath, ctx->callback };
+            if (!WIMEnumImageFiles(ctx->hImage, pEnumFile, NativeEnumCallback, &subCtx)) {
+                return HRESULT_FROM_WIN32(GetLastError());
+            }
+        }
+
+        return S_OK;
+    }
+
 }
 
 extern "C" {
+
+    BACKUPENGINE_API int EnumerateBackupFiles(
+        const wchar_t* archivePath,
+        int snapshotIndex,
+        FileEntryCallback callback,
+        LogCallback logCallback)
+    {
+        if (!archivePath || snapshotIndex < 1 || !callback) {
+            return ERROR_INVALID_PARAMETER;
+        }
+
+        HANDLE hArchive = WIMCreateFile(
+            archivePath,
+            WIM_GENERIC_READ,
+            WIM_OPEN_EXISTING,
+            0,
+            0,
+            nullptr
+        );
+
+        if (!hArchive || hArchive == INVALID_HANDLE_VALUE) {
+            return static_cast<int>(GetLastError());
+        }
+
+        wchar_t tempPath[MAX_PATH];
+        if (GetTempPathW(MAX_PATH, tempPath)) {
+            WIMSetTemporaryPath(hArchive, tempPath);
+        }
+
+        HANDLE hImage = WIMLoadImage(hArchive, static_cast<DWORD>(snapshotIndex));
+        if (!hImage || hImage == INVALID_HANDLE_VALUE) {
+            int err = static_cast<int>(GetLastError());
+            WIMCloseHandle(hArchive);
+            return err;
+        }
+
+        EnumContext rootCtx{ hImage, L"\\", callback };
+        BOOL ok = WIMEnumImageFiles(hImage, nullptr, NativeEnumCallback, &rootCtx);
+        int err = ok ? ERROR_SUCCESS : static_cast<int>(GetLastError());
+
+        WIMCloseHandle(hImage);
+        WIMCloseHandle(hArchive);
+
+        return err;
+    }
 
     BACKUPENGINE_API int GetBackupInfo(
         const wchar_t* backupPath,

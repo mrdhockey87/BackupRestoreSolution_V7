@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.11.18";
+        private static readonly string version_fallback_number = "7.4.12.21";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,20 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.12.21 Fixed RestoreItemSelectionForm display issues. Form now shows immediately with
+ *                    themed loading panel (turquoise background) while archive contents enumerate on
+ *                    background thread. Progress bar centered and visible during load. Fixed coordinates
+ *                    for pbLoading and txtLoadingStatus that were off-screen (630px). Panel now has proper
+ *                    theme color (224,247,247) instead of plain gray. Items populate into ListBox and
+ *                    proper error handling with cancellation support. mdail 11/21/2026
+ *  Version 7.4.12.20 Fixed C++ P/Invoke export for EnumerateBackupFiles. Function was declared in
+ *                    BackupEngine.h with LogCallback parameter but implementation was outside extern "C"
+ *                    block causing C2733 (duplicate function with C linkage) build error. Moved implementation
+ *                    inside extern "C" block and updated C# P/Invoke signature to match C++ function signature
+ *                    with 4 parameters including LogCallback. Updated all call sites to pass null for
+ *                    logCallback parameter. mdail 11/21/2026
+ *  Version 7.4.12.19 Added new code to get the list of files from a bckup archive and display them in
+ *                    the RestoreItemSelectionForm using an api call. mdail 11/21/2026
  *  Version 7.4.11.18 Added a fix for the RestoreItemSelectionForm because it was saying no items were found 
  *                    for the restore point when there were items. They were just not added when batchItems was
  *                    running. I checked the itemsListBox.Items.Count == 0 && allItems.Count != 0 and

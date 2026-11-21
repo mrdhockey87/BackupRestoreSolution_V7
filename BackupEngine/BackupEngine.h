@@ -51,6 +51,15 @@ extern "C" {
         const wchar_t* message,
         void* userState);
 
+    // Matches CallingConvention.Cdecl on the C# side
+    typedef int(__cdecl* FileEntryCallback)(
+        const wchar_t* relativePath,
+        unsigned long long fileSize,
+        unsigned int attributes,
+        int isDirectory
+        );
+
+
     // =========================================================================
     // HVE RESULT CODES
     // =========================================================================
@@ -388,6 +397,12 @@ extern "C" {
         wchar_t* buffer,
         int            bufferSize);
 
+    BACKUPENGINE_API int EnumerateBackupFiles(
+        const wchar_t* archivePath,
+        int               snapshotIndex,
+        FileEntryCallback callback,
+        LogCallback       logCallback
+    );
     // =========================================================================
     // EXISTING RECOVERY ENVIRONMENT FUNCTIONS  (unchanged)
     // =========================================================================

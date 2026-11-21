@@ -421,5 +421,18 @@ namespace SecureServerBackupCommon
 
 		[DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
 		public static extern void ClearCurrentJobName();
+		[UnmanagedFunctionPointer(CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
+		public delegate int FileEntryCallback(
+			[MarshalAs(UnmanagedType.LPWStr)] string relativePath,
+			ulong fileSize,
+			uint attributes,
+			[MarshalAs(UnmanagedType.Bool)] bool isDirectory);
+
+		[DllImport(DllName, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
+		public static extern int EnumerateBackupFiles(
+			string archivePath,
+			int snapshotIndex,
+			FileEntryCallback callback,
+			LogCallback? logCallback);
 	}
 }

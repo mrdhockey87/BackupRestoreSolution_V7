@@ -58,37 +58,39 @@ namespace SecureServerBackup.WinForms
 			itemsListBox.Size = new Size(630, 242);
 			itemsListBox.TabIndex = 1;
 			// 
-			// pnlLoading
-			// 
-			pnlLoading.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-			pnlLoading.BackColor = Color.FromArgb(245, 245, 245);
-			pnlLoading.BorderStyle = BorderStyle.FixedSingle;
-			pnlLoading.Controls.Add(pbLoading);
-			pnlLoading.Controls.Add(txtLoadingStatus);
-			pnlLoading.Location = new Point(14, 63);
-			pnlLoading.Name = "pnlLoading";
-			pnlLoading.Size = new Size(630, 256);
-			pnlLoading.TabIndex = 2;
-			pnlLoading.Visible = false;
-			// 
-			// pbLoading
-			// 
-			pbLoading.Anchor = AnchorStyles.None;
-			pbLoading.Location = new Point(630, 269);
-			pbLoading.Name = "pbLoading";
-			pbLoading.Size = new Size(220, 18);
-			pbLoading.Style = ProgressBarStyle.Marquee;
-			pbLoading.TabIndex = 1;
-			// 
-			// txtLoadingStatus
-			// 
-			txtLoadingStatus.Anchor = AnchorStyles.None;
-			txtLoadingStatus.Location = new Point(630, 249);
-			txtLoadingStatus.Name = "txtLoadingStatus";
-			txtLoadingStatus.Size = new Size(220, 20);
-			txtLoadingStatus.TabIndex = 0;
-			txtLoadingStatus.Text = "Loading backup contents…";
-			txtLoadingStatus.TextAlign = ContentAlignment.MiddleCenter;
+				// pnlLoading
+				// 
+				pnlLoading.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+				pnlLoading.BackColor = Color.FromArgb(224, 247, 247);
+				pnlLoading.BorderStyle = BorderStyle.None;
+				pnlLoading.Controls.Add(pbLoading);
+				pnlLoading.Controls.Add(txtLoadingStatus);
+				pnlLoading.Location = new Point(14, 63);
+				pnlLoading.Name = "pnlLoading";
+				pnlLoading.Size = new Size(630, 242);
+				pnlLoading.TabIndex = 2;
+				pnlLoading.Visible = true;
+				// 
+				// pbLoading
+				// 
+				pbLoading.Anchor = AnchorStyles.None;
+				pbLoading.Location = new Point(220, 125);
+				pbLoading.Name = "pbLoading";
+				pbLoading.Size = new Size(190, 18);
+				pbLoading.Style = ProgressBarStyle.Marquee;
+				pbLoading.MarqueeAnimationSpeed = 30;
+				pbLoading.TabIndex = 1;
+				// 
+				// txtLoadingStatus
+				// 
+				txtLoadingStatus.Anchor = AnchorStyles.None;
+				txtLoadingStatus.Location = new Point(170, 100);
+				txtLoadingStatus.Name = "txtLoadingStatus";
+				txtLoadingStatus.Size = new Size(290, 20);
+				txtLoadingStatus.TabIndex = 0;
+				txtLoadingStatus.Text = "Loading backup contents…";
+				txtLoadingStatus.TextAlign = ContentAlignment.MiddleCenter;
+				txtLoadingStatus.ForeColor = Color.Black;
 			// 
 			// helpLabel
 			// 

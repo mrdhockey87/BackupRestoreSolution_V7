@@ -1,14 +1,17 @@
-﻿using SecureServerBackup.Services;
+﻿using SecureServerBackup.Enums;
 using SecureServerBackup.Models;
-using SecureServerBackup.Enums;
+using SecureServerBackup.Services;
 
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Shapes;
 
 namespace SecureServerBackup.Helpers
 {
@@ -24,7 +27,7 @@ namespace SecureServerBackup.Helpers
 			ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
 
 			// First, check if this is a selected-files backup by filename pattern (fast path)
-			string fileName = Path.GetFileName(backupPath);
+			string fileName = System.IO.Path.GetFileName(backupPath);
 			bool isSelectedFilesBackup = fileName.Contains("_SelectedFiles_", StringComparison.OrdinalIgnoreCase);
 
 			// Get archive images - required for all restore points (calls GetImageInfoWithRestoreMetadata)
@@ -76,38 +79,68 @@ namespace SecureServerBackup.Helpers
 			return BackupItemCache.GetOrAdd(cacheKey, _ => LoadBackupItems(restorePoint.FilePath, Math.Max(restorePoint.ImageIndex, 1), onBatchLoaded: null));
 		}
 
-		public static IReadOnlyList<string> GetBackupItemsForRestorePointWithProgress(
-			RestorePoint restorePoint, 
-			Action<IReadOnlyList<string>>? onBatchLoaded = null)
+		public static async Task<IReadOnlyList<string>> GetBackupItemsForRestorePointWithProgress(
+			RestorePoint restorePoint,
+			CancellationToken cancellationToken = default) //Action<IReadOnlyList<string>>? onBatchLoaded = null)
 		{
 			ArgumentNullException.ThrowIfNull(restorePoint);
-
+			/*
 			string cacheKey = $"{restorePoint.FilePath}|{Math.Max(restorePoint.ImageIndex, 1)}";
 
 			// If already cached, return immediately without callback
 			if (BackupItemCache.TryGetValue(cacheKey, out var cachedItems))
 			{
 				return cachedItems;
-			}
+			}*/
 
 			// Load with progress callback - reports items after each buffer parse
-			var items = LoadBackupItems(restorePoint.FilePath, Math.Max(restorePoint.ImageIndex, 1), onBatchLoaded);
-
+			var items = await ListArchiveContentsAsync(restorePoint.FilePath, Math.Max(restorePoint.ImageIndex, 1), cancellationToken);
+			List<string> itemPaths = items.Select(entry => entry.RelativePath ?? string.Empty).ToList();
+			//var items = LoadBackupItems(restorePoint.FilePath, Math.Max(restorePoint.ImageIndex, 1), onBatchLoaded);
+			/*
 			// Cache the result
 			if (items.Count > 0)
 			{
 				BackupItemCache[cacheKey] = items;
+			}*/
+
+			return itemPaths;// items;
+		}
+		public static async Task<List<BackupFileEntry>> ListArchiveContentsAsync(string archivePath, int snapshotIndex = 1, CancellationToken cancellationToken = default)
+		{
+			var entries = new List<BackupFileEntry>();
+
+			BackupEngineInterop.FileEntryCallback callback = (path, size, attrs, isDir) =>
+			{
+				// Check for cancellation
+				if (cancellationToken.IsCancellationRequested)
+				{
+					return 0; // Return 0 to abort enumeration
+				}
+
+				entries.Add(new BackupFileEntry(path, size, attrs, isDir));
+				return 1;
+			};
+
+			int result = BackupEngineInterop.EnumerateBackupFiles(archivePath, snapshotIndex, callback, null);
+			GC.KeepAlive(callback);
+
+			// 1235 = ERROR_REQUEST_ABORTED (returned when callback returns 0)
+			if (result != 0 && result != 1235)
+				{
+					throw new Win32Exception(result);
+				}
+
+				cancellationToken.ThrowIfCancellationRequested();
+				return entries;
 			}
 
-			return items;
-		}
-
-		private static IReadOnlyList<string> LoadBackupItems(string backupPath, int imageIndex, Action<IReadOnlyList<string>>? onBatchLoaded = null)
+			private static IReadOnlyList<string> LoadBackupItems(string backupPath, int imageIndex, Action<IReadOnlyList<string>>? onBatchLoaded = null)
 		{
 			try
 			{
 				System.Diagnostics.Debug.WriteLine($"LoadBackupItems: Starting for {backupPath}, imageIndex={imageIndex}");
-				using var preparedBackup = EncryptedBackupFileService.PrepareForRead(null, backupPath, Path.GetFileNameWithoutExtension(backupPath));
+				using var preparedBackup = EncryptedBackupFileService.PrepareForRead(null, backupPath, System.IO.Path.GetFileNameWithoutExtension(backupPath));
 				int bufferSize = 32768;
 				var allItems = new List<string>();
 
@@ -243,12 +276,12 @@ namespace SecureServerBackup.Helpers
 			ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
 			ArgumentNullException.ThrowIfNull(backupItems);
 
-			if (!string.Equals(Path.GetExtension(backupPath), ".ssb", StringComparison.OrdinalIgnoreCase))
+			if (!string.Equals(System.IO.Path.GetExtension(backupPath), ".ssb", StringComparison.OrdinalIgnoreCase))
 			{
 				return false;
 			}
 
-			string fileName = Path.GetFileName(backupPath);
+			string fileName = System.IO.Path.GetFileName(backupPath);
 			if (fileName.Contains("_SelectedFiles_", StringComparison.OrdinalIgnoreCase))
 			{
 				return true;
@@ -398,7 +431,7 @@ namespace SecureServerBackup.Helpers
 
 		private static string DetermineBackupTypeForPath(string backupPath)
 		{
-			string fileName = Path.GetFileName(backupPath);
+			string fileName = System.IO.Path.GetFileName(backupPath);
 			if (fileName.Contains("_SelectedFiles_", StringComparison.OrdinalIgnoreCase))
 			{
 				return "Selected Files";
@@ -434,7 +467,7 @@ namespace SecureServerBackup.Helpers
 
 		private static IReadOnlyList<RestorePointArchiveImage> GetRestorePointArchiveImages(string backupPath)
 		{
-			if (!string.Equals(Path.GetExtension(backupPath), ".ssb", StringComparison.OrdinalIgnoreCase))
+			if (!string.Equals(System.IO.Path.GetExtension(backupPath), ".ssb", StringComparison.OrdinalIgnoreCase))
 			{
 				return Array.Empty<RestorePointArchiveImage>();
 			}
@@ -527,7 +560,7 @@ namespace SecureServerBackup.Helpers
 		{
 			backupStartTime = default;
 
-			string metadataPath = Path.Combine(backupPath, "backup_metadata.dat");
+			string metadataPath = System.IO.Path.Combine(backupPath, "backup_metadata.dat");
 			if (!Directory.Exists(backupPath) || !File.Exists(metadataPath))
 			{
 				return false;

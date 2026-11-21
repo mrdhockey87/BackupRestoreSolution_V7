@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -15,32 +16,40 @@ namespace SecureServerBackup.WinForms
 {
 	internal sealed partial class RestoreItemSelectionForm : Form
 	{
-		private static bool IsInDesignMode => LicenseManager.UsageMode == LicenseUsageMode.Designtime;
 
-		public RestoreItemSelectionForm() : this(CreateDesignTimeBackup(), CreateDesignTimeRestorePoint())
+		private static bool IsInDesignMode => LicenseManager.UsageMode == LicenseUsageMode.Designtime;
+		private List<string> allItems = new List<string>();
+		private CancellationTokenSource? _loadingCancellationTokenSource;
+
+		public RestoreItemSelectionForm() : this(CreateDesignTimeBackup(), CreateDesignTimeRestorePoint(), new List<BackupFileEntry>())
 		{
-		    //, [@"Users\\Admin\\Documents", @"Users\\Admin\\Desktop\\Report.txt"]
 			System.Diagnostics.Debug.WriteLine("RestoreImageSelectionForm initialized CreateDesignTimeRestorePoint(), [@\"Users\\\\Admin\\\\Documents\", @\"Users\\\\Admin\\\\Desktop\\\\Report.txt\"])");
 		}
 
-		public RestoreItemSelectionForm(AvailableBackupInfo backup, RestorePoint restorePoint) //, IReadOnlyList<string> items)
+		public RestoreItemSelectionForm(AvailableBackupInfo backup, RestorePoint restorePoint, List<BackupFileEntry> items) //, IReadOnlyList<string> items)
 		{
 			System.Diagnostics.Debug.WriteLine("RestoreImageSelectionForm initialized AvailableBackupInfo, RestorePoint, IReadOnlyList<string>");
 			ArgumentNullException.ThrowIfNull(backup);
 			ArgumentNullException.ThrowIfNull(restorePoint);
-			//ArgumentNullException.ThrowIfNull(items);
 
 			Backup = backup;
 			RestorePoint = restorePoint;
-
+			allItems = items.Select(entry => entry.RelativePath ?? string.Empty).ToList();
 			InitializeComponent();
 			summaryLabel!.Text = $"Restore point: {restorePoint.DisplayName}{Environment.NewLine}Source: {restorePoint.FilePath}";
 			helpLabel!.Text = "Select one or more files or folders to restore, then click Next.";
 
 			// Hook Shown event instead of Load - fires AFTER form is fully rendered
 			this.Shown += RestoreItemSelectionForm_Shown;
+			this.FormClosing += RestoreItemSelectionForm_FormClosing;
 
 			nextButton!.Enabled = itemsListBox!.Items.Count > 0;
+		}
+
+		private void RestoreItemSelectionForm_FormClosing(object? sender, FormClosingEventArgs e)
+		{
+			_loadingCancellationTokenSource?.Cancel();
+			_loadingCancellationTokenSource?.Dispose();
 		}
 
 		private async void RestoreItemSelectionForm_Shown(object? sender, EventArgs e)
@@ -54,62 +63,56 @@ namespace SecureServerBackup.WinForms
 			}
 
 			System.Diagnostics.Debug.WriteLine($"RestoreItemSelectionForm_Shown: Starting for {RestorePoint.DisplayName}");
+
+			// Ensure loading panel is visible and styled
 			pnlLoading.Visible = true;
 			pnlLoading.BringToFront();
-			nextButton.Enabled = false;
-			pbLoading.Style = ProgressBarStyle.Marquee;
-			txtLoadingStatus.Text = "Loading backup contents…";
+			pbLoading!.Style = ProgressBarStyle.Marquee;
+			pbLoading.MarqueeAnimationSpeed = 30;
+			txtLoadingStatus!.Text = "Loading backup contents…";
+			nextButton!.Enabled = false;
 
 			try
 			{
-				// Give the UI a chance to render the loading panel
+				// Allow UI to render the loading panel
 				await Task.Delay(100);
 
-				// Load items on background thread WITH progress callback
-				IReadOnlyList<string> allItems = await Task.Run(() =>
+				System.Diagnostics.Debug.WriteLine($"RestoreItemSelectionForm_Shown: Starting GetBackupItemsForRestorePointWithProgress for {RestorePoint.FilePath}");
+
+				// Create a new cancellation token source for this load operation
+				_loadingCancellationTokenSource = new CancellationTokenSource();
+
+				// Load items from the archive
+				var items = await Task.Run(() =>
+					RestoreWorkflowHelper.ListArchiveContentsAsync(
+						RestorePoint.FilePath,
+						RestorePoint.ImageIndex,
+						_loadingCancellationTokenSource.Token),
+					_loadingCancellationTokenSource.Token);
+
+				// Update UI with loaded items
+				itemsListBox!.BeginUpdate();
+				itemsListBox.Items.Clear();
+				allItems.Clear();
+
+				foreach (var item in items)
 				{
-					System.Diagnostics.Debug.WriteLine($"RestoreItemSelectionForm_Shown: Task.Run starting GetBackupItemsForRestorePointWithProgress");
-					return RestoreWorkflowHelper.GetBackupItemsForRestorePointWithProgress(
-						RestorePoint,
-						batchItems =>
-						{
-							System.Diagnostics.Debug.WriteLine($"RestoreItemSelectionForm_Shown: Callback invoked with {batchItems.Count} items");
-
-							// Update UI with new items - safe thread marshaling
-							this.BeginInvoke(() => 
-							{
-								// Add batch items to list (don't clear, just append)
-								foreach (string item in batchItems.Where(item => !string.IsNullOrWhiteSpace(item)))
-								{
-									itemsListBox.Items.Add(item);
-								}
-
-								// Update progress bar and status
-								pbLoading.Style = ProgressBarStyle.Continuous;
-								pbLoading.Minimum = 0;
-								pbLoading.Maximum = 100;
-								pbLoading.Value = Math.Min(itemsListBox.Items.Count * 100 / Math.Max(itemsListBox.Items.Count + 50, 1), 95);
-								txtLoadingStatus.Text = $"Loaded {itemsListBox.Items.Count} items…";
-
-								// Move to end of list
-								if (itemsListBox.Items.Count > 0)
-								{
-									itemsListBox.TopIndex = Math.Max(0, itemsListBox.Items.Count - 1);
-								}
-							});
-						});
-				});
-				//Added because even the small file said there were not items to select, after I put this here
-				//it worked. On the large file however the items were there multiple times for each loop that
-				//LoadBackupItems looped mdail 11/18/2026
-				if (itemsListBox.Items.Count == 0 && allItems.Count != 0)
-				{
-					foreach (string item in allItems.Where(item => !string.IsNullOrWhiteSpace(item)))
-					{
-						itemsListBox.Items.Add(item);
-					}
-					System.Diagnostics.Debug.WriteLine($"RestoreItemSelectionForm_Shown: No items found for restore point {RestorePoint.DisplayName}");
+					var displayPath = item.RelativePath ?? string.Empty;
+					allItems.Add(displayPath);
+					itemsListBox.Items.Add(displayPath);
 				}
+
+				itemsListBox.EndUpdate();
+
+				System.Diagnostics.Debug.WriteLine($"RestoreItemSelectionForm_Shown: Loaded {itemsListBox.Items.Count} items");
+			}
+			catch (OperationCanceledException)
+			{
+				System.Diagnostics.Debug.WriteLine($"RestoreItemSelectionForm_Shown: Operation cancelled");
+				pnlLoading.Visible = false;
+				DialogResult = DialogResult.Cancel;
+				Close();
+				return;
 			}
 			catch (Exception ex)
 			{
@@ -123,7 +126,7 @@ namespace SecureServerBackup.WinForms
 
 			// Hide loading panel
 			pnlLoading.Visible = false;
-			nextButton.Enabled = itemsListBox!.Items.Count > 0;
+			nextButton!.Enabled = itemsListBox!.Items.Count > 0;
 
 			System.Diagnostics.Debug.WriteLine($"RestoreItemSelectionForm_Shown: Final state - itemsListBox.Items.Count={itemsListBox.Items.Count}");
 
@@ -143,7 +146,7 @@ namespace SecureServerBackup.WinForms
 
 		private void ConfirmSelection()
 		{
-			List<string> selectedItems = itemsListBox.SelectedItems.Cast<object>()
+			List<string> selectedItems = itemsListBox!.SelectedItems.Cast<object>()
 				.Select(item => item?.ToString() ?? string.Empty)
 				.Where(item => !string.IsNullOrWhiteSpace(item))
 				.ToList();
