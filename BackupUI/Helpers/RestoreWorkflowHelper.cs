@@ -214,6 +214,30 @@ namespace SecureServerBackup.Helpers
 			return Array.Empty<string>();
 		}
 
+		/// <summary>
+		/// Returns true only when the backup type string explicitly identifies a file/folder backup.
+		/// Defaults to false (treat as volume/disk) for any unknown or volume-type string so we never
+		/// accidentally skip the volume dialog for a real volume backup.
+		/// </summary>
+		internal static bool IsFileFolderBackupType(string? backupType, string? filePath)
+		{
+			if (string.Equals(backupType, "SelectedFilesAndFolders", StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(backupType, "Selected Files", StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(backupType, "Selected Files & Folder", StringComparison.OrdinalIgnoreCase))
+			{
+				return true;
+			}
+
+			// Filename pattern fallback for ad-hoc / imported backups whose type string is unknown.
+			if (!string.IsNullOrWhiteSpace(filePath))
+			{
+				return System.IO.Path.GetFileName(filePath)
+					.Contains("_SelectedFiles_", StringComparison.OrdinalIgnoreCase);
+			}
+
+			return false;
+		}
+
 		internal static IReadOnlyList<VolumeInfo> GetBackupVolumesForRestorePoint(RestorePoint restorePoint)
 		{
 			ArgumentNullException.ThrowIfNull(restorePoint);
@@ -345,7 +369,9 @@ namespace SecureServerBackup.Helpers
 		{
 			ArgumentNullException.ThrowIfNull(backupItems);
 
-			if (string.Equals(backupType, "Selected Files", StringComparison.OrdinalIgnoreCase))
+			if (string.Equals(backupType, "Selected Files", StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(backupType, "SelectedFilesAndFolders", StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(backupType, "Selected Files & Folder", StringComparison.OrdinalIgnoreCase))
 			{
 				return RestoreTargetKind.FileOrFolder;
 			}

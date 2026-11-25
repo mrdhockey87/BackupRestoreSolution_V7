@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.12.21";
+        private static readonly string version_fallback_number = "7.4.12.34";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,91 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.12.34 Fixed volume/disk restore scope dialog being bypassed. CreateRestorePointsForBackupFile
+ *                    produces one RestorePoint per volume image (e.g. C: and D: = 2 points). The
+ *                    isGroupedRestore check (Count == 1) treated any multi-volume backup as a "chain"
+ *                    and returned ScopeKind.All immediately, skipping the scope dialog entirely.
+ *                    The check was never guarding multi-file chains (those are separate AvailableBackupInfo
+ *                    entries). Removed the isGroupedRestore block so the type-specific scope dialog
+ *                    is always shown after the restore point is selected. mdail 11/25/2026
+ *  Version 7.4.12.33 Fixed double "Restore Scope" dialog for volume/disk restores. The underlying
+ *                    cause was a generic first dialog shown for all backup types, followed by a
+ *                    volume-specific second dialog — two prompts for the same decision. Rewrote
+ *                    PromptForRestoreSelectionAsync to show exactly one type-specific dialog:
+ *                    file/folder backups get "restore all files or specific items?"; volume/disk
+ *                    backups get "restore entire volume or specific files?" Neither type sees two
+ *                    scope dialogs. mdail 11/25/2026
+ *  Version 7.4.12.32 Fixed regression from 7.4.12.30: volume/disk restore scope dialog was skipped.
+ *                    DetermineRestoreTargetKind called with an empty items list falls through to its
+ *                    FileOrFolder default for most volume backup file paths, so it incorrectly
+ *                    classified volume backups as file/folder and suppressed the volume dialog.
+ *                    Replaced with a new RestoreWorkflowHelper.IsFileFolderBackupType() helper that
+ *                    only returns true for explicit file/folder type strings (SelectedFilesAndFolders,
+ *                    Selected Files, Selected Files & Folder) or the _SelectedFiles_ filename pattern,
+ *                    defaulting to false for all other types so volume backups always show the dialog.
+ *                    mdail 11/25/2026
+ *  Version 7.4.12.31 Fixed Service Management form showing wrong button states before the async
+ *                    status refresh completes. The designer defaulted all buttons to Enabled=true
+ *                    and labels to "Unknown"; the form became visible during the first await, so
+ *                    users briefly saw all buttons active. Added SetLoadingState() which is called
+ *                    from the constructor and at the start of every RefreshStatusAsync() to disable
+ *                    all action buttons and show "Checking..." labels until the real state is known.
+ *                    mdail 11/25/2026
+ *  Version 7.4.12.30 Fixed double "restore scope" dialog when restoring a file/folder backup.
+ *                    Root cause: GetBackupVolumesForRestorePoint returns WIM image entries even
+ *                    for file/folder backups, so volumes.Count > 0 triggered the volume dialog
+ *                    as a second prompt. Fix: (1) DetermineRestoreTargetKind now recognises
+ *                    "SelectedFilesAndFolders" and "Selected Files & Folder" as file/folder types;
+ *                    (2) PromptForRestoreSelectionAsync calls DetermineRestoreTargetKind before
+ *                    querying volumes and skips the volume block entirely for file/folder backups.
+ *                    mdail 11/25/2026
+ *  Version 7.4.12.29 Fixed duplicate "restore all?" dialog shown when restoring from a file/folder backup.
+ *                    The else branch in PromptForRestoreSelectionAsync showed a second scope dialog after
+ *                    the user already answered "No" to the top-level restore-all prompt. Removed the
+ *                    redundant dialog so the item-picker opens directly on the first "No" answer.
+ *                    mdail 11/25/2026
+ *  Version 7.4.12.28 Eliminated unnecessary ListBackupContents calls in restore workflow. Both file/folder
+ *                    and volume backups now prompt "restore whole or selected items?" BEFORE loading archive
+ *                    contents. If user chooses whole backup/volume, returns immediately without calling
+ *                    ListArchiveContentsAsync (which calls expensive TryListArchiveContents). Only loads
+ *                    items if user explicitly chooses to select specific files. Dramatically improves
+ *                    responsiveness when restoring complete backups. mdail 11/25/2026
+ *  Version 7.4.12.27 Improved ServiceManagementForm status display for stopped services. When service is
+ *                    installed but stopped, displays "Click Start to run the service" instead of treating
+ *                    it like an error. Distinguishes between stopped (can start), other states (pending),
+ *                    and running (check version). Users no longer need to uninstall/reinstall to start a
+ *                    stopped service. mdail 11/25/2026
+ *  Version 7.4.12.26 Fixed restore workflow for volume and disk backups. Volume/disk backups now prompt
+ *                    "Do you want to restore the entire volume or select specific files and folders?" before
+ *                    loading backup contents, matching the behavior of file/folder backups. This eliminates
+ *                    unnecessary ListBackupContents calls and improves responsiveness. For single-volume backups,
+ *                    "Yes" directly returns the volume for full restore; for multi-volume backups, "Yes" shows
+ *                    the volume selector. "No" proceeds to file selection. mdail 11/25/2026
+ *  Version 7.4.12.25 Fixed RestoreItemSelectionForm row background color display. Added CellFormatting
+ *                    event handler to dynamically apply row colors based on checkbox state. When selecting
+ *                    multiple rows, all checked rows now show the highlight color (blue background with white
+ *                    text), not just the last clicked row. Checkbox value and visual state are now synchronized.
+ *                    mdail 11/25/2026
+ *  Version 7.4.12.24 Enhanced RestoreItemSelectionForm row selection. Added CellClick event handler
+ *                    so clicking anywhere in a row toggles the checkbox selection, not just clicking
+ *                    on the checkbox column itself. This provides more intuitive UX where users can
+ *                    click file path, size, or type columns to toggle selection. Improves usability
+ *                    by allowing larger click target area for item selection. mdail 11/25/2026
+ *  Version 7.4.12.23 Replaced RestoreItemSelectionForm ListBox with DataGridView to display all
+ *                    BackupFileEntry fields: RelativePath, Size, Type (File/Folder), and Attributes.
+ *                    Added checkbox column for item selection. Each row shows file/folder details with
+ *                    checkbox that toggles selection state. Added Select All and Unselect All buttons
+ *                    at bottom left with spacing equal to button size from Next button. Users can now
+ *                    see more details about each backup item before selecting for restore. Improved
+ *                    file size display with FormatFileSize() helper (B, KB, MB, GB, TB). mdail 11/25/2026
+ *  Version 7.4.12.22 Fixed RestoreWithManifest() to properly restore selected files and folders from
+ *                    manifest. Function now directly copies items from backupPath to destPath using paths
+ *                    specified in manifest (one per line) instead of mounting entire archive and searching
+ *                    for paths. Handles both absolute volume paths and relative paths. For each item in
+ *                    manifest, function checks if it exists in backup, creates destination directories,
+ *                    and copies file or directory recursively with optional overwrite. Returns success if
+ *                    at least one item is restored, partial success reports count of succeeded/failed items.
+ *                    mdail 11/22/2026
  *  Version 7.4.12.21 Fixed RestoreItemSelectionForm display issues. Form now shows immediately with
  *                    themed loading panel (turquoise background) while archive contents enumerate on
  *                    background thread. Progress bar centered and visible during load. Fixed coordinates

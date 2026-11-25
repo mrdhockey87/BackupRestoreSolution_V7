@@ -1239,67 +1239,98 @@ namespace SecureServerBackup.WinForms
 			}
 
 			RestorePoint selectedRestorePoint = restorePointForm.SelectedRestorePoint;
-			System.Collections.Generic.IReadOnlyList<RestorePoint> restorePoints = restorePointForm.RestorePoints;
-			bool isGroupedRestore = restorePoints.Count == 1;
-			if (!isGroupedRestore)
-			{
-				return new RestoreSelectionContext
+
+				// Show one type-specific scope dialog — never two.
+				if (RestoreWorkflowHelper.IsFileFolderBackupType(backup.BackupType, selectedRestorePoint.FilePath))
 				{
-					Backup = backup,
-					RestorePoint = selectedRestorePoint,
-					RequireAlternateDestination = requireAlternateDestination,
-					ScopeKind = RestoreScopeKind.All
-				};
-			}
+					// ── File / folder backup ──────────────────────────────────────────────
+					CustomDialogResult fileAllDecision = CustomDialogService.Show(this,
+						"Do you want to restore all files and folders or select specific items?",
+						"Restore Scope",
+						DialogButtons.YesNoCancel,
+						DialogIcon.Question);
 
-			CustomDialogResult restoreAllDecision = CustomDialogService.Show(this,
-				"Do you want to restore all files or volumes from the selected restore point?\n\nChoose Yes to restore everything, No to choose specific items, or Cancel to stop.",
-				"Restore Scope",
-				DialogButtons.YesNoCancel,
-				DialogIcon.Question);
+					if (fileAllDecision == CustomDialogResult.Cancel)
+					{
+						return null;
+					}
 
-			if (restoreAllDecision == CustomDialogResult.Cancel)
-			{
-				return null;
-			}
-
-			if (restoreAllDecision == CustomDialogResult.Yes)
-			{
-				return new RestoreSelectionContext
+					if (fileAllDecision == CustomDialogResult.Yes)
+					{
+						return new RestoreSelectionContext
+						{
+							Backup = backup,
+							RestorePoint = selectedRestorePoint,
+							RequireAlternateDestination = requireAlternateDestination,
+							ScopeKind = RestoreScopeKind.All
+						};
+					}
+					// No → fall through to item picker below
+				}
+				else
 				{
-					Backup = backup,
-					RestorePoint = selectedRestorePoint,
-					RequireAlternateDestination = requireAlternateDestination,
-					ScopeKind = RestoreScopeKind.All
-				};
-			}
+					// ── Volume / disk backup ──────────────────────────────────────────────
+					System.Collections.Generic.IReadOnlyList<VolumeInfo> volumes = await Task.Run(() =>
+						RestoreWorkflowHelper.GetBackupVolumesForRestorePoint(selectedRestorePoint));
 
-			System.Collections.Generic.IReadOnlyList<VolumeInfo> volumes = await Task.Run(() =>
-				RestoreWorkflowHelper.GetBackupVolumesForRestorePoint(selectedRestorePoint));
-			if (volumes.Count > 1)
-			{
-				using var volumeForm = new RestoreVolumeSelectionForm(volumes, true, "Select the volume or full set of volumes to restore from this restore point.");
-				if (volumeForm.ShowDialog(this) != DialogResult.OK || !volumeForm.Confirmed)
-				{
-					return null;
+					if (volumes.Count > 0)
+					{
+						CustomDialogResult volumeAllDecision = CustomDialogService.Show(this,
+							volumes.Count == 1
+								? "Do you want to restore the entire volume or select specific files and folders?"
+								: "Do you want to restore all volumes or select specific files and folders?",
+							"Restore Scope",
+							DialogButtons.YesNoCancel,
+							DialogIcon.Question);
+
+						if (volumeAllDecision == CustomDialogResult.Cancel)
+						{
+							return null;
+						}
+
+						if (volumeAllDecision == CustomDialogResult.Yes)
+						{
+							if (volumes.Count > 1)
+							{
+								using var volumeForm = new RestoreVolumeSelectionForm(volumes, true, "Select the volume or full set of volumes to restore from this restore point.");
+								if (volumeForm.ShowDialog(this) != DialogResult.OK || !volumeForm.Confirmed)
+								{
+									return null;
+								}
+
+								System.Collections.Generic.IReadOnlyList<VolumeInfo> selectedVolumes = volumeForm.SelectedDiskGroup ??
+									(volumeForm.SelectedVolume != null ? [volumeForm.SelectedVolume] : Array.Empty<VolumeInfo>());
+								if (selectedVolumes.Count == 0)
+								{
+									return null;
+								}
+
+								return new RestoreSelectionContext
+								{
+									Backup = backup,
+									RestorePoint = selectedRestorePoint,
+									RequireAlternateDestination = requireAlternateDestination,
+									ScopeKind = RestoreScopeKind.SelectedVolumes,
+									SelectedVolumes = selectedVolumes
+								};
+							}
+							else
+							{
+								return new RestoreSelectionContext
+								{
+									Backup = backup,
+									RestorePoint = selectedRestorePoint,
+									RequireAlternateDestination = requireAlternateDestination,
+									ScopeKind = RestoreScopeKind.SelectedVolumes,
+									SelectedVolumes = volumes
+								};
+							}
+						}
+						// No → fall through to item picker below
+					}
 				}
 
-				System.Collections.Generic.IReadOnlyList<VolumeInfo> selectedVolumes = volumeForm.SelectedDiskGroup ??
-					(volumeForm.SelectedVolume != null ? new[] { volumeForm.SelectedVolume } : Array.Empty<VolumeInfo>());
-				if (selectedVolumes.Count == 0)
-				{
-					return null;
-				}
-
-				return new RestoreSelectionContext
-				{
-					Backup = backup,
-					RestorePoint = selectedRestorePoint,
-					RequireAlternateDestination = requireAlternateDestination,
-					ScopeKind = RestoreScopeKind.SelectedVolumes,
-					SelectedVolumes = selectedVolumes
-				};
-			}
+			// Handle selected files/folders or volume files - only load if user chose "No" above
 			using var cts = new CancellationTokenSource();
 			System.Collections.Generic.IReadOnlyList<BackupFileEntry> items = await Task.Run(() =>
 				RestoreWorkflowHelper.ListArchiveContentsAsync(selectedRestorePoint.FilePath, selectedRestorePoint.ImageIndex, cts.Token));// GetBackupItemsForRestorePoint(selectedRestorePoint));

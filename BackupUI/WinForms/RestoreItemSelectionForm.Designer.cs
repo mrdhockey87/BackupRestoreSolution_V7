@@ -9,12 +9,14 @@ namespace SecureServerBackup.WinForms
 	{
 		private IContainer? components = null;
 		private Label summaryLabel = null!;
-		private ListBox itemsListBox = null!;
+		private DataGridView itemsDataGridView = null!;
 		private Panel pnlLoading = null!;
 		private Label txtLoadingStatus = null!;
 		private ProgressBar pbLoading = null!;
 		private Label helpLabel = null!;
 		private Button nextButton = null!;
+		private Button selectAllButton = null!;
+		private Button unselectAllButton = null!;
 		private Button? cancelButton;
 
 		protected override void Dispose(bool disposing)
@@ -30,13 +32,16 @@ namespace SecureServerBackup.WinForms
 		private void InitializeComponent()
 		{
 			summaryLabel = new Label();
-			itemsListBox = new ListBox();
+			itemsDataGridView = new DataGridView();
 			pnlLoading = new Panel();
 			pbLoading = new ProgressBar();
 			txtLoadingStatus = new Label();
 			helpLabel = new Label();
 			nextButton = new Button();
+			selectAllButton = new Button();
+			unselectAllButton = new Button();
 			cancelButton = new Button();
+			((ISupportInitialize)itemsDataGridView).BeginInit();
 			pnlLoading.SuspendLayout();
 			SuspendLayout();
 			// 
@@ -47,50 +52,55 @@ namespace SecureServerBackup.WinForms
 			summaryLabel.Size = new Size(630, 41);
 			summaryLabel.TabIndex = 0;
 			// 
-			// itemsListBox
+			// itemsDataGridView
 			// 
-			itemsListBox.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-			itemsListBox.FormattingEnabled = true;
-			itemsListBox.ItemHeight = 17;
-			itemsListBox.Location = new Point(14, 63);
-			itemsListBox.Name = "itemsListBox";
-			itemsListBox.SelectionMode = SelectionMode.MultiExtended;
-			itemsListBox.Size = new Size(630, 242);
-			itemsListBox.TabIndex = 1;
+			itemsDataGridView.AllowUserToAddRows = false;
+			itemsDataGridView.AllowUserToDeleteRows = false;
+			itemsDataGridView.AllowUserToResizeRows = false;
+			itemsDataGridView.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+			itemsDataGridView.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells;
+			itemsDataGridView.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+			itemsDataGridView.Location = new Point(14, 63);
+			itemsDataGridView.Name = "itemsDataGridView";
+			itemsDataGridView.RowHeadersWidth = 45;
+			itemsDataGridView.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+			itemsDataGridView.Size = new Size(630, 244);
+			itemsDataGridView.TabIndex = 1;
+			itemsDataGridView.CellClick += ItemsDataGridView_CellClick;
+			itemsDataGridView.CellValueChanged += ItemsDataGridView_CellValueChanged;
+			itemsDataGridView.CellFormatting += ItemsDataGridView_CellFormatting;
 			// 
-				// pnlLoading
-				// 
-				pnlLoading.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-				pnlLoading.BackColor = Color.FromArgb(224, 247, 247);
-				pnlLoading.BorderStyle = BorderStyle.None;
-				pnlLoading.Controls.Add(pbLoading);
-				pnlLoading.Controls.Add(txtLoadingStatus);
-				pnlLoading.Location = new Point(14, 63);
-				pnlLoading.Name = "pnlLoading";
-				pnlLoading.Size = new Size(630, 242);
-				pnlLoading.TabIndex = 2;
-				pnlLoading.Visible = true;
-				// 
-				// pbLoading
-				// 
-				pbLoading.Anchor = AnchorStyles.None;
-				pbLoading.Location = new Point(220, 125);
-				pbLoading.Name = "pbLoading";
-				pbLoading.Size = new Size(190, 18);
-				pbLoading.Style = ProgressBarStyle.Marquee;
-				pbLoading.MarqueeAnimationSpeed = 30;
-				pbLoading.TabIndex = 1;
-				// 
-				// txtLoadingStatus
-				// 
-				txtLoadingStatus.Anchor = AnchorStyles.None;
-				txtLoadingStatus.Location = new Point(170, 100);
-				txtLoadingStatus.Name = "txtLoadingStatus";
-				txtLoadingStatus.Size = new Size(290, 20);
-				txtLoadingStatus.TabIndex = 0;
-				txtLoadingStatus.Text = "Loading backup contents…";
-				txtLoadingStatus.TextAlign = ContentAlignment.MiddleCenter;
-				txtLoadingStatus.ForeColor = Color.Black;
+			// pnlLoading
+			// 
+			pnlLoading.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+			pnlLoading.BackColor = Color.FromArgb(224, 247, 247);
+			pnlLoading.Controls.Add(pbLoading);
+			pnlLoading.Controls.Add(txtLoadingStatus);
+			pnlLoading.Location = new Point(14, 63);
+			pnlLoading.Name = "pnlLoading";
+			pnlLoading.Size = new Size(630, 244);
+			pnlLoading.TabIndex = 2;
+			// 
+			// pbLoading
+			// 
+			pbLoading.Anchor = AnchorStyles.None;
+			pbLoading.Location = new Point(220, 126);
+			pbLoading.MarqueeAnimationSpeed = 30;
+			pbLoading.Name = "pbLoading";
+			pbLoading.Size = new Size(190, 18);
+			pbLoading.Style = ProgressBarStyle.Marquee;
+			pbLoading.TabIndex = 1;
+			// 
+			// txtLoadingStatus
+			// 
+			txtLoadingStatus.Anchor = AnchorStyles.None;
+			txtLoadingStatus.ForeColor = Color.Black;
+			txtLoadingStatus.Location = new Point(170, 101);
+			txtLoadingStatus.Name = "txtLoadingStatus";
+			txtLoadingStatus.Size = new Size(290, 20);
+			txtLoadingStatus.TabIndex = 0;
+			txtLoadingStatus.Text = "Loading backup contents…";
+			txtLoadingStatus.TextAlign = ContentAlignment.MiddleCenter;
 			// 
 			// helpLabel
 			// 
@@ -103,22 +113,44 @@ namespace SecureServerBackup.WinForms
 			// nextButton
 			// 
 			nextButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-			nextButton.Location = new Point(472, 365);
+			nextButton.Location = new Point(472, 367);
 			nextButton.Name = "nextButton";
 			nextButton.Size = new Size(84, 27);
-			nextButton.TabIndex = 4;
+			nextButton.TabIndex = 6;
 			nextButton.Text = "Next";
 			nextButton.UseVisualStyleBackColor = true;
 			nextButton.Click += NextButton_Click;
+			// 
+			// selectAllButton
+			// 
+			selectAllButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+			selectAllButton.Location = new Point(14, 367);
+			selectAllButton.Name = "selectAllButton";
+			selectAllButton.Size = new Size(84, 27);
+			selectAllButton.TabIndex = 4;
+			selectAllButton.Text = "Select All";
+			selectAllButton.UseVisualStyleBackColor = true;
+			selectAllButton.Click += SelectAllButton_Click;
+			// 
+			// unselectAllButton
+			// 
+			unselectAllButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+			unselectAllButton.Location = new Point(102, 367);
+			unselectAllButton.Name = "unselectAllButton";
+			unselectAllButton.Size = new Size(84, 27);
+			unselectAllButton.TabIndex = 5;
+			unselectAllButton.Text = "Unselect All";
+			unselectAllButton.UseVisualStyleBackColor = true;
+			unselectAllButton.Click += UnselectAllButton_Click;
 			// 
 			// cancelButton
 			// 
 			cancelButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
 			cancelButton.DialogResult = DialogResult.Cancel;
-			cancelButton.Location = new Point(560, 365);
+			cancelButton.Location = new Point(560, 367);
 			cancelButton.Name = "cancelButton";
 			cancelButton.Size = new Size(84, 27);
-			cancelButton.TabIndex = 5;
+			cancelButton.TabIndex = 7;
 			cancelButton.Text = "Cancel";
 			cancelButton.UseVisualStyleBackColor = true;
 			// 
@@ -129,11 +161,13 @@ namespace SecureServerBackup.WinForms
 			AutoScaleMode = AutoScaleMode.Font;
 			BackColor = Color.White;
 			CancelButton = cancelButton;
-			ClientSize = new Size(665, 400);
+			ClientSize = new Size(665, 402);
 			Controls.Add(cancelButton);
 			Controls.Add(nextButton);
+			Controls.Add(unselectAllButton);
+			Controls.Add(selectAllButton);
 			Controls.Add(helpLabel);
-			Controls.Add(itemsListBox);
+			Controls.Add(itemsDataGridView);
 			Controls.Add(pnlLoading);
 			Controls.Add(summaryLabel);
 			FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -144,6 +178,7 @@ namespace SecureServerBackup.WinForms
 			ShowInTaskbar = false;
 			StartPosition = FormStartPosition.CenterParent;
 			Text = "Select Restore Items";
+			((ISupportInitialize)itemsDataGridView).EndInit();
 			pnlLoading.ResumeLayout(false);
 			ResumeLayout(false);
 		}

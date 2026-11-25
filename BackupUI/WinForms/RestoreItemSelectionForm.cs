@@ -18,32 +18,80 @@ namespace SecureServerBackup.WinForms
 	{
 
 		private static bool IsInDesignMode => LicenseManager.UsageMode == LicenseUsageMode.Designtime;
-		private List<string> allItems = new List<string>();
+		private List<BackupFileEntry> allItems = new List<BackupFileEntry>();
 		private CancellationTokenSource? _loadingCancellationTokenSource;
 
 		public RestoreItemSelectionForm() : this(CreateDesignTimeBackup(), CreateDesignTimeRestorePoint(), new List<BackupFileEntry>())
 		{
-			System.Diagnostics.Debug.WriteLine("RestoreImageSelectionForm initialized CreateDesignTimeRestorePoint(), [@\"Users\\\\Admin\\\\Documents\", @\"Users\\\\Admin\\\\Desktop\\\\Report.txt\"])");
+			System.Diagnostics.Debug.WriteLine("RestoreImageSelectionForm initialized CreateDesignTimeRestorePoint()");
 		}
 
-		public RestoreItemSelectionForm(AvailableBackupInfo backup, RestorePoint restorePoint, List<BackupFileEntry> items) //, IReadOnlyList<string> items)
+		public RestoreItemSelectionForm(AvailableBackupInfo backup, RestorePoint restorePoint, List<BackupFileEntry> items)
 		{
-			System.Diagnostics.Debug.WriteLine("RestoreImageSelectionForm initialized AvailableBackupInfo, RestorePoint, IReadOnlyList<string>");
+			System.Diagnostics.Debug.WriteLine("RestoreImageSelectionForm initialized AvailableBackupInfo, RestorePoint, BackupFileEntry list");
 			ArgumentNullException.ThrowIfNull(backup);
 			ArgumentNullException.ThrowIfNull(restorePoint);
 
 			Backup = backup;
 			RestorePoint = restorePoint;
-			allItems = items.Select(entry => entry.RelativePath ?? string.Empty).ToList();
+			allItems = items ?? new List<BackupFileEntry>();
 			InitializeComponent();
 			summaryLabel!.Text = $"Restore point: {restorePoint.DisplayName}{Environment.NewLine}Source: {restorePoint.FilePath}";
 			helpLabel!.Text = "Select one or more files or folders to restore, then click Next.";
+
+			// Initialize DataGridView columns
+			InitializeDataGridViewColumns();
 
 			// Hook Shown event instead of Load - fires AFTER form is fully rendered
 			this.Shown += RestoreItemSelectionForm_Shown;
 			this.FormClosing += RestoreItemSelectionForm_FormClosing;
 
-			nextButton!.Enabled = itemsListBox!.Items.Count > 0;
+			nextButton!.Enabled = itemsDataGridView!.Rows.Count > 0;
+		}
+
+		private void InitializeDataGridViewColumns()
+		{
+			itemsDataGridView!.Columns.Clear();
+
+			// Add checkbox column
+			DataGridViewCheckBoxColumn checkboxColumn = new DataGridViewCheckBoxColumn
+			{
+				Name = "Selected",
+				HeaderText = "Select",
+				Width = 60,
+				ReadOnly = false
+			};
+			itemsDataGridView.Columns.Add(checkboxColumn);
+
+			// Add relative path column
+			DataGridViewTextBoxColumn pathColumn = new DataGridViewTextBoxColumn
+			{
+				Name = "RelativePath",
+				HeaderText = "File Path",
+				ReadOnly = true,
+				AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
+			};
+			itemsDataGridView.Columns.Add(pathColumn);
+
+			// Add size column
+			DataGridViewTextBoxColumn sizeColumn = new DataGridViewTextBoxColumn
+			{
+				Name = "Size",
+				HeaderText = "Size",
+				ReadOnly = true,
+				Width = 100
+			};
+			itemsDataGridView.Columns.Add(sizeColumn);
+
+			// Add type column (Directory/File)
+			DataGridViewTextBoxColumn typeColumn = new DataGridViewTextBoxColumn
+			{
+				Name = "Type",
+				HeaderText = "Type",
+				ReadOnly = true,
+				Width = 80
+			};
+			itemsDataGridView.Columns.Add(typeColumn);
 		}
 
 		private void RestoreItemSelectionForm_FormClosing(object? sender, FormClosingEventArgs e)
@@ -71,6 +119,8 @@ namespace SecureServerBackup.WinForms
 			pbLoading.MarqueeAnimationSpeed = 30;
 			txtLoadingStatus!.Text = "Loading backup contents…";
 			nextButton!.Enabled = false;
+			selectAllButton!.Enabled = false;
+			unselectAllButton!.Enabled = false;
 
 			try
 			{
@@ -91,20 +141,20 @@ namespace SecureServerBackup.WinForms
 					_loadingCancellationTokenSource.Token);
 
 				// Update UI with loaded items
-				itemsListBox!.BeginUpdate();
-				itemsListBox.Items.Clear();
+				itemsDataGridView!.Rows.Clear();
 				allItems.Clear();
+				allItems.AddRange(items);
 
 				foreach (var item in items)
 				{
-					var displayPath = item.RelativePath ?? string.Empty;
-					allItems.Add(displayPath);
-					itemsListBox.Items.Add(displayPath);
+					string relativePath = item.RelativePath ?? string.Empty;
+					string sizeStr = FormatFileSize(item.Size);
+					string typeStr = item.IsDirectory ? "Folder" : "File";
+
+					itemsDataGridView.Rows.Add(false, relativePath, sizeStr, typeStr);
 				}
 
-				itemsListBox.EndUpdate();
-
-				System.Diagnostics.Debug.WriteLine($"RestoreItemSelectionForm_Shown: Loaded {itemsListBox.Items.Count} items");
+				System.Diagnostics.Debug.WriteLine($"RestoreItemSelectionForm_Shown: Loaded {itemsDataGridView.Rows.Count} items");
 			}
 			catch (OperationCanceledException)
 			{
@@ -126,11 +176,13 @@ namespace SecureServerBackup.WinForms
 
 			// Hide loading panel
 			pnlLoading.Visible = false;
-			nextButton!.Enabled = itemsListBox!.Items.Count > 0;
+			nextButton!.Enabled = itemsDataGridView!.Rows.Count > 0;
+			selectAllButton!.Enabled = itemsDataGridView.Rows.Count > 0;
+			unselectAllButton!.Enabled = itemsDataGridView.Rows.Count > 0;
 
-			System.Diagnostics.Debug.WriteLine($"RestoreItemSelectionForm_Shown: Final state - itemsListBox.Items.Count={itemsListBox.Items.Count}");
+			System.Diagnostics.Debug.WriteLine($"RestoreItemSelectionForm_Shown: Final state - itemsDataGridView.Rows.Count={itemsDataGridView.Rows.Count}");
 
-			if (itemsListBox.Items.Count == 0)
+			if (itemsDataGridView.Rows.Count == 0)
 			{
 				MessageBox.Show(this, "No selectable files or folders were found for the selected restore point.", "Restore Items Unavailable", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 				DialogResult = DialogResult.Cancel;
@@ -146,10 +198,19 @@ namespace SecureServerBackup.WinForms
 
 		private void ConfirmSelection()
 		{
-			List<string> selectedItems = itemsListBox!.SelectedItems.Cast<object>()
-				.Select(item => item?.ToString() ?? string.Empty)
-				.Where(item => !string.IsNullOrWhiteSpace(item))
-				.ToList();
+			List<string> selectedItems = new List<string>();
+
+			foreach (DataGridViewRow row in itemsDataGridView!.Rows)
+			{
+				if (row.Cells["Selected"].Value is true)
+				{
+					string path = row.Cells["RelativePath"].Value?.ToString() ?? string.Empty;
+					if (!string.IsNullOrWhiteSpace(path))
+					{
+						selectedItems.Add(path);
+					}
+				}
+			}
 
 			if (selectedItems.Count == 0)
 			{
@@ -160,6 +221,84 @@ namespace SecureServerBackup.WinForms
 			SelectedItems = selectedItems;
 			DialogResult = DialogResult.OK;
 			Close();
+		}
+
+		private void SelectAllButton_Click(object? sender, EventArgs e)
+		{
+			foreach (DataGridViewRow row in itemsDataGridView!.Rows)
+			{
+				row.Cells["Selected"].Value = true;
+				row.Selected = true;
+			}
+		}
+
+		private void UnselectAllButton_Click(object? sender, EventArgs e)
+		{
+			foreach (DataGridViewRow row in itemsDataGridView!.Rows)
+			{
+				row.Cells["Selected"].Value = false;
+				row.Selected = false;
+			}
+		}
+
+		private void ItemsDataGridView_CellValueChanged(object? sender, DataGridViewCellEventArgs e)
+		{
+			// Refresh row formatting when checkbox changes
+			if (e.ColumnIndex == 0 && e.RowIndex >= 0) // "Selected" column is index 0
+			{
+				itemsDataGridView!.InvalidateRow(e.RowIndex);
+			}
+		}
+
+		private void ItemsDataGridView_CellClick(object? sender, DataGridViewCellEventArgs e)
+		{
+			// Toggle checkbox when any cell in the row is clicked
+			if (e.RowIndex >= 0 && e.ColumnIndex >= 0)
+			{
+				DataGridViewRow row = itemsDataGridView!.Rows[e.RowIndex];
+				DataGridViewCheckBoxCell checkboxCell = (DataGridViewCheckBoxCell)row.Cells["Selected"];
+
+				// Toggle the checkbox value
+				bool currentValue = checkboxCell.Value is true;
+				checkboxCell.Value = !currentValue;
+			}
+		}
+
+		private void ItemsDataGridView_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+		{
+			// Apply row background color based on checkbox selection state
+			if (e.RowIndex >= 0)
+			{
+				DataGridViewRow row = itemsDataGridView!.Rows[e.RowIndex];
+				bool isSelected = row.Cells["Selected"].Value is true;
+
+				// Set row background color based on selection state
+				if (isSelected)
+				{
+					row.DefaultCellStyle.BackColor = SystemColors.Highlight;
+					row.DefaultCellStyle.ForeColor = SystemColors.HighlightText;
+				}
+				else
+				{
+					row.DefaultCellStyle.BackColor = SystemColors.Window;
+					row.DefaultCellStyle.ForeColor = SystemColors.WindowText;
+				}
+			}
+		}
+
+		private static string FormatFileSize(ulong bytes)
+		{
+			string[] sizes = { "B", "KB", "MB", "GB", "TB" };
+			double len = bytes;
+			int order = 0;
+
+			while (len >= 1024 && order < sizes.Length - 1)
+			{
+				order++;
+				len = len / 1024;
+			}
+
+			return $"{len:0.##} {sizes[order]}";
 		}
 
 		private static AvailableBackupInfo CreateDesignTimeBackup()
@@ -189,3 +328,4 @@ namespace SecureServerBackup.WinForms
 		}
 	}
 }
+

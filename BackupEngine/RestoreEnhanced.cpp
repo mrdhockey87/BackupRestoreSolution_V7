@@ -259,7 +259,8 @@ BACKUPENGINE_API int EnumerateBackupDates(
     }
 }
 
-// Restore selected items from backup using a manifest
+// Restore selected items from a WIM backup using WIMExtractImagePath
+// Each item in manifest is extracted directly from the WIM image to the destination
 BACKUPENGINE_API int RestoreWithManifest(
     const wchar_t* backupPath,
     const wchar_t* destPath,
@@ -269,173 +270,135 @@ BACKUPENGINE_API int RestoreWithManifest(
     bool preservePermissions,
     ProgressCallback callback)
 {
-    if (!backupPath || !manifest) {
-        g_lastError = L"Invalid parameters";
+    if (!backupPath || !destPath || !manifest) {
+        g_lastError = L"Invalid parameters: backupPath, destPath, and manifest are required";
         return -1;
     }
 
     try {
-        MountedArchiveScope mountedArchive;
-        std::wstring contentRoot;
-        if (!TryResolveBackupContentRoot(backupPath, contentRoot, mountedArchive)) {
+        // Open the WIM file
+        HANDLE hWim = WIMCreateFile(
+            const_cast<PWSTR>(backupPath),
+            WIM_GENERIC_READ,
+            WIM_OPEN_EXISTING,
+            0,
+            0,
+            nullptr);
+
+        if (!hWim || hWim == INVALID_HANDLE_VALUE) {
+            g_lastError = L"Failed to open WIM file";
             return -1;
         }
 
-        // Parse manifest (one path per line)
+        // Set temporary path for WIM API decompression buffers
+        wchar_t tempPath[MAX_PATH] = {};
+        if (GetTempPathW(MAX_PATH, tempPath) > 0) {
+            WIMSetTemporaryPath(hWim, tempPath);
+        }
+
+        // Load the first image (most backups have only one image)
+        HANDLE hImage = WIMLoadImage(hWim, 1);
+        if (!hImage || hImage == INVALID_HANDLE_VALUE) {
+            g_lastError = L"Failed to load WIM image";
+            WIMCloseHandle(hWim);
+            return -1;
+        }
+
+        // Parse manifest and extract each item
         std::wistringstream manifestStream(manifest);
         std::vector<std::wstring> itemsToRestore;
         std::wstring line;
 
         while (std::getline(manifestStream, line)) {
-            std::wstring normalizedItem = NormalizeManifestItem(line);
-            if (!normalizedItem.empty()) {
-                itemsToRestore.push_back(normalizedItem);
+            // Strip whitespace and \r\n
+            if (!line.empty() && line.back() == L'\r') {
+                line.pop_back();
+            }
+            line.erase(0, line.find_first_not_of(L" \t\r\n"));
+            line.erase(line.find_last_not_of(L" \t\r\n") + 1);
+
+            if (!line.empty()) {
+                itemsToRestore.push_back(line);
             }
         }
 
         if (itemsToRestore.empty()) {
             g_lastError = L"No items specified in manifest";
+            WIMCloseHandle(hImage);
+            WIMCloseHandle(hWim);
             return -1;
         }
 
-        // Determine destination
-        std::wstring destination = destPath ? destPath : L"";
-        bool restoreToOriginal = destination.empty();
-
         int totalItems = static_cast<int>(itemsToRestore.size());
         int currentItem = 0;
+        int failedCount = 0;
+        int succeededCount = 0;
 
-        // Restore each item
+        fs::path destRootPath(destPath);
+        std::error_code ec;
+
+        // Ensure destination root exists
+        fs::create_directories(destRootPath, ec);
+
+        // Extract each item from the WIM
         for (const auto& item : itemsToRestore) {
-            // Calculate progress percentage
             int percentage = (currentItem * 100) / totalItems;
-            
+
             if (callback) {
-                std::wstring msg = L"Restoring: " + item;
+                std::wstring msg = L"Extracting: " + item;
                 callback(percentage, msg.c_str());
             }
 
-            // Determine item type and call appropriate restore function
-            std::wstring sourcePath = CombineRestorePath(contentRoot, item);
-            std::wstring targetPath = restoreToOriginal ? item : (destination + L"\\" + item);
+            // Strip leading backslashes to make path relative to WIM root
+            std::wstring wimPath = item;
+            size_t firstChar = wimPath.find_first_not_of(L"\\/");
+            if (firstChar != std::wstring::npos) {
+                wimPath = wimPath.substr(firstChar);
+            }
+            else {
+                // Skip empty paths
+                currentItem++;
+                continue;
+            }
 
-            // Check what type of item this is
-            if (fs::exists(sourcePath)) {
-                if (fs::is_directory(sourcePath)) {
-                    // Check if it's a volume backup (contains SystemState, disk images, etc.)
-                    std::wstring systemStatePath = sourcePath + L"\\SystemState";
-                    std::wstring diskImagePath = sourcePath + L"\\disk_";
-                    
-                    bool hasSystemState = fs::exists(systemStatePath);
-                    bool hasDiskImage = false;
-                    
-                    // Check for disk images
-                    try {
-                        for (const auto& entry : fs::directory_iterator(sourcePath)) {
-                            if (entry.path().extension() == L".img") {
-                                hasDiskImage = true;
-                                break;
-                            }
-                        }
-                    }
-                    catch (...) {}
+            // Build full destination path
+            fs::path fullTargetPath = destRootPath / wimPath;
 
-                    if (hasDiskImage) {
-                        // This is a disk backup - extract disk number from target
-                        int diskNumber = 0;
-                        
-                        // Try to extract disk number from target path
-                        size_t diskPos = targetPath.find(L"PhysicalDrive");
-                        if (diskPos != std::wstring::npos) {
-                            try {
-                                diskNumber = std::stoi(targetPath.substr(diskPos + 13));
-                            }
-                            catch (...) {
-                                diskNumber = 0; // Default to disk 0
-                            }
-                        }
-                        
-                        // Restore entire disk
-                        int result = RestoreDisk(
-                            sourcePath.c_str(),
-                            diskNumber,
-                            restoreSystemState,
-                            callback
-                        );
-                        
-                        if (result != 0) {
-                            // Log error but continue
-                            if (callback) {
-                                callback(percentage, L"Warning: Failed to restore disk");
-                            }
-                        }
+            // Create parent directories on destination
+            if (fullTargetPath.has_parent_path()) {
+                fs::create_directories(fullTargetPath.parent_path(), ec);
+                if (ec) {
+                    failedCount++;
+                    if (callback) {
+                        std::wstring msg = L"Warning: Failed to create destination directory for " + item;
+                        callback(percentage, msg.c_str());
                     }
-                    else if (hasSystemState || targetPath.length() <= 3) {
-                        // This is a volume backup (has SystemState or target is a drive letter like C:\)
-                        // Restore entire volume
-                        int result = RestoreVolume(
-                            sourcePath.c_str(),
-                            targetPath.c_str(),
-                            restoreSystemState,
-                            callback
-                        );
-                        
-                        if (result != 0) {
-                            // Log error but continue
-                            if (callback) {
-                                callback(percentage, L"Warning: Failed to restore volume");
-                            }
-                        }
-                    }
-                    else {
-                        // Regular directory - restore files
-                        int result = RestoreFiles(
-                            sourcePath.c_str(),
-                            targetPath.c_str(),
-                            overwriteExisting,
-                            callback
-                        );
-                        
-                        if (result != 0) {
-                            // Log error but continue
-                            if (callback) {
-                                callback(percentage, L"Warning: Failed to restore directory");
-                            }
-                        }
-                    }
+                    currentItem++;
+                    continue;
                 }
-                else {
-                    // Single file - restore it
-                    // Ensure target directory exists
-                    fs::path targetFilePath(targetPath);
-                    fs::path targetDir = targetFilePath.parent_path();
-                    
-                    try {
-                        fs::create_directories(targetDir);
-                    }
-                    catch (...) {}
-                    
-                    // Copy single file
-                    try {
-                        auto copyOptions = overwriteExisting ?
-                            fs::copy_options::overwrite_existing :
-                            fs::copy_options::skip_existing;
-                        
-                        fs::copy_file(sourcePath, targetPath, copyOptions);
-                    }
-                    catch (const std::exception& ex) {
-                        if (callback) {
-                            std::wstring errMsg = L"Warning: Failed to restore file: " +
-                                std::wstring(ex.what(), ex.what() + strlen(ex.what()));
-                            callback(percentage, errMsg.c_str());
-                        }
-                    }
+            }
+
+            // Extract from WIM using WIMExtractImagePath
+            std::wstring mutableTarget = fullTargetPath.wstring();
+            std::wstring mutableWimPath = wimPath;
+
+            if (WIMExtractImagePath(
+                hImage,
+                const_cast<PWSTR>(mutableWimPath.c_str()),
+                const_cast<PWSTR>(mutableTarget.c_str()),
+                0))  // No flags needed
+            {
+                succeededCount++;
+                if (callback) {
+                    std::wstring msg = L"Extracted: " + item;
+                    callback(percentage, msg.c_str());
                 }
             }
             else {
-                // Source doesn't exist
+                failedCount++;
+                DWORD err = GetLastError();
                 if (callback) {
-                    std::wstring msg = L"Warning: Source not found: " + item;
+                    std::wstring msg = L"Warning: Failed to extract " + item + L" (Error: " + std::to_wstring(err) + L")";
                     callback(percentage, msg.c_str());
                 }
             }
@@ -443,11 +406,23 @@ BACKUPENGINE_API int RestoreWithManifest(
             currentItem++;
         }
 
+        // Clean up WIM handles
+        WIMCloseHandle(hImage);
+        WIMCloseHandle(hWim);
+
         if (callback) {
-            callback(100, L"Restore completed");
+            if (failedCount == 0) {
+                callback(100, L"Restore completed successfully");
+            }
+            else {
+                std::wstring msg = L"Restore completed: " + std::to_wstring(succeededCount) + 
+                                   L" succeeded, " + std::to_wstring(failedCount) + L" failed";
+                callback(100, msg.c_str());
+            }
         }
 
-        return 0;
+        // Return success if at least some items were restored
+        return failedCount == totalItems ? -1 : 0;
     }
     catch (const std::exception& ex) {
         g_lastError = L"Failed to restore with manifest: " +

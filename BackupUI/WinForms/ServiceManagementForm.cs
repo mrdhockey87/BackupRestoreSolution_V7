@@ -29,6 +29,8 @@ namespace SecureServerBackup.WinForms
 			}
 			else
 			{
+				// Keep all action buttons disabled until the async refresh determines actual state.
+				SetLoadingState();
 				Load += ServiceManagementForm_Load;
 			}
 		}
@@ -73,6 +75,19 @@ namespace SecureServerBackup.WinForms
 			await UninstallServiceAsync();
 		}
 
+		private void SetLoadingState()
+		{
+			installedValueLabel.Text = "Checking…";
+			statusValueLabel.Text = "Checking…";
+			serviceVersionValueLabel.Text = "Checking…";
+			versionWarningLabel.Visible = false;
+			startButton.Enabled = false;
+			stopButton.Enabled = false;
+			restartButton.Enabled = false;
+			installButton.Enabled = false;
+			uninstallButton.Enabled = false;
+		}
+
 		private void LoadDesignTimeStatus()
 		{
 			installedValueLabel.Text = "Yes";
@@ -89,6 +104,7 @@ namespace SecureServerBackup.WinForms
 
 		private async Task RefreshStatusAsync()
 		{
+			SetLoadingState();
 			try
 			{
 				bool isInstalled = await serviceManager.IsServiceInstalledAsync();
@@ -119,10 +135,19 @@ namespace SecureServerBackup.WinForms
 				{
 					await CheckServiceVersionAsync();
 				}
+				else if (status == ServiceControllerStatus.Stopped)
+				{
+					// Service is stopped but installed - user can start it
+					serviceVersionValueLabel.Text = "N/A (stopped)";
+					versionWarningLabel.Text = "Click Start to run the service";
+					versionWarningLabel.ForeColor = Color.DarkOrange;
+					versionWarningLabel.Visible = true;
+				}
 				else
 				{
-					serviceVersionValueLabel.Text = "N/A (service not running)";
-					versionWarningLabel.Text = "Not Running";
+					// Service is in some other state (paused, pending, etc.)
+					serviceVersionValueLabel.Text = "N/A (not ready)";
+					versionWarningLabel.Text = $"Service is {FormatServiceStatus(status ?? ServiceControllerStatus.Stopped)}";
 					versionWarningLabel.ForeColor = Color.DarkOrange;
 					versionWarningLabel.Visible = true;
 				}
