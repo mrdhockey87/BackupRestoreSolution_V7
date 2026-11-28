@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.12.38";
+        private static readonly string version_fallback_number = "7.4.12.39";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,9 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.12.39 Fix Gittyup asking for password when it should be using the stored credentials. 
+ *                    The Gittyup helper now uses the stored credentials for the backup service user 
+ *                    instead of prompting for a password. mdail 11/28/2026
  *  Version 7.4.12.38 Fixed manual next-run-time edits being overwritten by schedule recalculation.
  *                    When user edited next run time via ScheduleManagementForm, UpdateJob would call
  *                    ApplyScheduleState which would detect no schedule changes and restore the old
