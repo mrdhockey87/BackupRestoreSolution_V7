@@ -22,6 +22,12 @@ namespace SecureServerBackupService
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
             "SecureServerBackupService",
             "service.log");
+        private static readonly string JobsFilePath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            "SecureServerBackupService",
+            "jobs.json");
+        private FileSystemWatcher? _jobsFileWatcher;
+        private bool _jobsFileChanged = false;
 
         public BackupSchedulerService(
             ILogger<BackupSchedulerService> logger,
@@ -45,6 +51,9 @@ namespace SecureServerBackupService
         {
             _logger.LogInformation("Backup Scheduler Service started at: {time}", DateTimeOffset.Now);
             LogToFile("Backup Scheduler Service started");
+
+            // Initialize file watcher for jobs.json changes
+            InitializeJobsFileWatcher();
 
             while (!stoppingToken.IsCancellationRequested)
             {
@@ -77,8 +86,17 @@ namespace SecureServerBackupService
                         _ = Task.Run(() => ExecuteBackupJobAsync(job, stoppingToken), stoppingToken);
                     }
 
-                    // Check for jobs every minute
-                    await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+                    // If jobs.json was modified, reload immediately; otherwise wait 1 minute
+                    if (_jobsFileChanged)
+                    {
+                        _jobsFileChanged = false;
+                        LogToFile("[SCHEDULING] Jobs file changed, reloading and checking again immediately");
+                        await Task.Delay(TimeSpan.FromMilliseconds(100), stoppingToken); // Brief delay for file write to complete
+                    }
+                    else
+                    {
+                        await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+                    }
                 }
                 catch (OperationCanceledException)
                 {
@@ -92,8 +110,41 @@ namespace SecureServerBackupService
                 }
             }
 
+            // Clean up file watcher
+            _jobsFileWatcher?.Dispose();
+
             _logger.LogInformation("Backup Scheduler Service stopped at: {time}", DateTimeOffset.Now);
             LogToFile("Backup Scheduler Service stopped");
+        }
+
+        private void InitializeJobsFileWatcher()
+        {
+            try
+            {
+                string jobsDirectory = Path.GetDirectoryName(JobsFilePath) ?? string.Empty;
+                if (string.IsNullOrEmpty(jobsDirectory))
+                    return;
+
+                _jobsFileWatcher = new FileSystemWatcher(jobsDirectory)
+                {
+                    Filter = "jobs.json",
+                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size
+                };
+
+                _jobsFileWatcher.Changed += (s, e) =>
+                {
+                    _jobsFileChanged = true;
+                    LogToFile("[WATCHER] jobs.json file changed, will reload on next check");
+                };
+
+                _jobsFileWatcher.EnableRaisingEvents = true;
+                LogToFile("[WATCHER] File system watcher initialized for jobs.json");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to initialize jobs file watcher");
+                LogToFile($"[WATCHER] Failed to initialize: {ex.Message}");
+            }
         }
 
         private void OnCommandReceived(object? sender, BackupCommandEventArgs e)

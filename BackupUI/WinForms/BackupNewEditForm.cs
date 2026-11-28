@@ -672,6 +672,8 @@ namespace SecureServerBackup.WinForms
 			}
 
 			lblLoading.Visible = loading;
+			pbLoading.Visible = loading;
+			treeDrives.Visible = !loading;
 			UseWaitCursor = loading;
 			FitToContent(onlyGrow: true);
 		}

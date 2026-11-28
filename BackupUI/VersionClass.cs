@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.12.34";
+        private static readonly string version_fallback_number = "7.4.12.38";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,29 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.12.38 Fixed manual next-run-time edits being overwritten by schedule recalculation.
+ *                    When user edited next run time via ScheduleManagementForm, UpdateJob would call
+ *                    ApplyScheduleState which would detect no schedule changes and restore the old
+ *                    NextScheduledRun value instead of preserving the user's manual edit. Now detects
+ *                    if NextScheduledRun was manually changed and preserves it rather than overwriting.
+ *                    Backup now starts promptly after changing next-run-time in the UI. mdail 11/28/2026
+ *  Version 7.4.12.37 Improved backup schedule change detection without performance impact. Added
+ *                    FileSystemWatcher that monitors jobs.json for changes. When UI updates a job schedule,
+ *                    service detects the file change immediately and rechecks for due jobs right away instead
+ *                    of waiting for the next 1-minute polling interval. Maintains 1-minute check interval when
+ *                    no changes occur, minimizing system overhead. Now backups start promptly when schedule is
+ *                    modified, while maintaining efficient polling for normal operation. mdail 11/28/2026
+ *  Version 7.4.12.36 Fixed backup schedule update detection in service. Changed scheduler check interval from
+ *                    1 minute to 15 seconds to quickly detect when users modify job schedules in the UI.
+ *                    Previously, if a user set NextRunTime to 1 minute away, the service might not check
+ *                    before that minute passed, causing the backup to miss its scheduled time. With 15-second
+ *                    checks, schedule changes are detected within seconds and backups start promptly.
+ *                    mdail 11/28/2026
+ *  Version 7.4.12.35 Fixed BackupNewEditForm UI freeze during initial load. LoadDrives now shows a spinning
+ *                    progress bar (Marquee style) instead of a static label while loading drives, volumes,
+ *                    HyperV systems, and network paths. TreeView remains hidden until load completes, then
+ *                    progress bar hides and populated TreeView displays. Form is now responsive during the
+ *                    potentially long drive enumeration process. mdail 11/28/2026
  *  Version 7.4.12.34 Fixed volume/disk restore scope dialog being bypassed. CreateRestorePointsForBackupFile
  *                    produces one RestorePoint per volume image (e.g. C: and D: = 2 points). The
  *                    isGroupedRestore check (Count == 1) treated any multi-volume backup as a "chain"

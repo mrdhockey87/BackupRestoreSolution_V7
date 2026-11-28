@@ -250,11 +250,23 @@ namespace SecureServerBackup.Services
 
 			if (!scheduleChanged && existingJob != null)
 			{
-				job.NextScheduledRun = existingJob.NextScheduledRun;
-				job.Schedule.NextRunTime = existingJob.Schedule?.NextRunTime ?? existingJob.NextScheduledRun;
+				// Schedule didn't change. Check if NextScheduledRun was manually modified
+				// If the incoming job already has a different NextScheduledRun, preserve it (manual edit)
+				// Otherwise use the existing value
+				if (!job.NextScheduledRun.HasValue || job.NextScheduledRun == existingJob.NextScheduledRun)
+				{
+					job.NextScheduledRun = existingJob.NextScheduledRun;
+					job.Schedule.NextRunTime = existingJob.Schedule?.NextRunTime ?? existingJob.NextScheduledRun;
+				}
+				else
+				{
+					// NextScheduledRun was manually set, preserve it
+					job.Schedule.NextRunTime = job.NextScheduledRun;
+				}
 				return;
 			}
 
+			// Schedule changed or this is a new job, calculate the next run time
 			var nextRun = CalculateNextRunTime(job.Schedule, isInitialCalculation: true);
 			job.NextScheduledRun = nextRun;
 			job.Schedule.NextRunTime = nextRun;

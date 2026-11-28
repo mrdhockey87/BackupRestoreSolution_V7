@@ -20,6 +20,7 @@ namespace SecureServerBackup.WinForms
 		private FlowLayoutPanel flowWhat = null!;
 		private Label lblWhatHelp = null!;
 		private Label lblLoading = null!;
+		private ProgressBar pbLoading = null!;
 		private TreeView treeDrives = null!;
 		private ContextMenuStrip treeContextMenu = null!;
 		private ToolStripMenuItem miRemoveNetworkPath = null!;
@@ -157,6 +158,7 @@ namespace SecureServerBackup.WinForms
 			flowWhat = new FlowLayoutPanel();
 			lblWhatHelp = new Label();
 			lblLoading = new Label();
+			pbLoading = new ProgressBar();
 			treeDrives = new TreeView();
 			flowTreeButtons = new FlowLayoutPanel();
 			btnRefresh = new Button();
@@ -372,6 +374,7 @@ namespace SecureServerBackup.WinForms
 			flowWhat.AutoSizeMode = AutoSizeMode.GrowAndShrink;
 			flowWhat.Controls.Add(lblWhatHelp);
 			flowWhat.Controls.Add(lblLoading);
+			flowWhat.Controls.Add(pbLoading);
 			flowWhat.Controls.Add(treeDrives);
 			flowWhat.Controls.Add(flowTreeButtons);
 			flowWhat.Dock = DockStyle.Fill;
@@ -405,6 +408,16 @@ namespace SecureServerBackup.WinForms
 			lblLoading.TabIndex = 1;
 			lblLoading.Text = "Loading drives and volumes...";
 			lblLoading.Visible = false;
+			// 
+			// pbLoading
+			// 
+			pbLoading.Location = new Point(9, 86);
+			pbLoading.Name = "pbLoading";
+			pbLoading.Size = new Size(380, 24);
+			pbLoading.Style = ProgressBarStyle.Marquee;
+			pbLoading.MarqueeAnimationSpeed = 30;
+			pbLoading.TabIndex = 2;
+			pbLoading.Visible = false;
 			// 
 			// treeDrives
 			// 
