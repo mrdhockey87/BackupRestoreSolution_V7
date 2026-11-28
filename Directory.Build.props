@@ -14,7 +14,7 @@
              ================================================================ -->
   <PropertyGroup>
     <!-- SINGLE VERSION DEFINITION - Update this value only -->
-    <ProductVersion>7.4.12.39</ProductVersion>
+    <ProductVersion>7.4.12.40</ProductVersion>
 
     <!-- All version properties use the ProductVersion variable -->
     <Version>$(ProductVersion)</Version>

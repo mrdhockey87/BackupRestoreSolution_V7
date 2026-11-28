@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.12.39";
+        private static readonly string version_fallback_number = "7.4.12.40";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,7 +68,14 @@ namespace SecureServerBackup
 
 /*  
  *  
- *  Version 7.4.12.39 Fix Gittyup asking for password when it should be using the stored credentials. 
+ *  Version 7.4.12.40 Added Windows PE support for restore-only mode. When running in Windows PE,
+ *                    the application detects the environment and disables service-dependent features.
+ *                    Schedule Management tab is hidden, UI focuses on Restore tab, and service status
+ *                    checks are skipped. EnvironmentHelper detects PE via PEEnv environment variable
+ *                    or X: drive path. Full Windows version continues to use BackupService for
+ *                    scheduled backups. PE users can restore backups without service or scheduler.
+ *                    mdail 11/28/2026
+ *  Version 7.4.12.39 Fix Gittyup asking for password when it should be using the stored credentials.
  *                    The Gittyup helper now uses the stored credentials for the backup service user 
  *                    instead of prompting for a password. mdail 11/28/2026
  *  Version 7.4.12.38 Fixed manual next-run-time edits being overwritten by schedule recalculation.

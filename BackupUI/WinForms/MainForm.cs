@@ -1646,6 +1646,17 @@ namespace SecureServerBackup.WinForms
 		private void MainForm_Load(object? sender, EventArgs e)
 		{
 			LoadVersion();
+
+			// Detect if running in Windows PE
+			bool isWindowsPE = EnvironmentHelper.IsRunningInWindowsPE();
+			if (isWindowsPE)
+			{
+				// PE mode: hide service-dependent features and focus on restore
+				HideScheduleTab();
+				ShowRestoreFocusedUI();
+				BackupLogger.LogInfo("UI", "Running in Windows PE - restore-only mode");
+			}
+
 			LoadBackupJobs();
 			LoadVerifyBackups();
 			LoadRestoreBackups();
@@ -1653,6 +1664,30 @@ namespace SecureServerBackup.WinForms
 			if (SynchronizationContext.Current != null)
 			{
 				NotificationService.ConfigureUiContext(SynchronizationContext.Current, ShowActivityTab);
+			}
+		}
+
+		private void HideScheduleTab()
+		{
+			// Remove the Schedule Management tab in PE mode
+			var scheduleTab = mainTabControl.TabPages.Cast<TabPage>()
+				.FirstOrDefault(p => p.Text == "Schedule");
+
+			if (scheduleTab != null)
+			{
+				mainTabControl.TabPages.Remove(scheduleTab);
+			}
+		}
+
+		private void ShowRestoreFocusedUI()
+		{
+			// Start on Restore tab in PE mode
+			var restoreTab = mainTabControl.TabPages.Cast<TabPage>()
+				.FirstOrDefault(p => p.Text == "Restore");
+
+			if (restoreTab != null)
+			{
+				mainTabControl.SelectedTab = restoreTab;
 			}
 		}
 

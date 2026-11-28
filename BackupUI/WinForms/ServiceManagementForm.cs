@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using SecureServerBackup.Enums;
+using SecureServerBackup.Helpers;
 using SecureServerBackup.Models;
 using SecureServerBackup.Services;
 using SecureServerBackupCommon;
@@ -104,6 +105,23 @@ namespace SecureServerBackup.WinForms
 
 		private async Task RefreshStatusAsync()
 		{
+			// Check if running in Windows PE - service not applicable
+			if (EnvironmentHelper.IsRunningInWindowsPE())
+			{
+				installedValueLabel.Text = "N/A";
+				statusValueLabel.Text = "Not Applicable";
+				serviceVersionValueLabel.Text = "N/A (PE mode)";
+				versionWarningLabel.Text = "Service not required in Windows PE - restore-only mode";
+				versionWarningLabel.ForeColor = Color.Blue;
+				versionWarningLabel.Visible = true;
+				startButton.Enabled = false;
+				stopButton.Enabled = false;
+				restartButton.Enabled = false;
+				installButton.Enabled = false;
+				uninstallButton.Enabled = false;
+				return;
+			}
+
 			SetLoadingState();
 			try
 			{
