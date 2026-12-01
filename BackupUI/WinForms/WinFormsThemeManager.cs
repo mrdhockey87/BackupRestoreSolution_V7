@@ -40,6 +40,7 @@ namespace SecureServerBackup.WinForms
 		internal static Color HelpHeaderBackground => ColorTranslator.FromHtml("#2C3E50");
 		internal static Color CardBorderColor => ColorTranslator.FromHtml("#56D6D6");
 		internal static Color DangerColor => ColorTranslator.FromHtml("#8B0000");
+		internal static Color WarningColor => ColorTranslator.FromHtml("#FF8C00");
 
 		private static readonly HashSet<IntPtr> ThemedForms = new();
 		private static readonly HashSet<Control> ThemedControls = new();

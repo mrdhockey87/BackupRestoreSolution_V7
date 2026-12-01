@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Management;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -1804,14 +1805,21 @@ namespace SecureServerBackupService
                 case BackupType.SelectedFilesAndFolders:
                     if (job.Target == BackupTarget.Disk)
                     {
+                        // Try to resolve drive letter to physical disk if necessary
+                        string resolvedSourcePath = ResolveDriveLetterToPhysicalDisk(sourcePath, logger);
+
                         // Extract disk number from device path (e.g., \\.\PHYSICALDRIVE5 -> 5)
-                        int diskNumber = ExtractDiskNumber(sourcePath);
+                        int diskNumber = ExtractDiskNumber(resolvedSourcePath);
                         if (diskNumber < 0)
                         {
                             logger?.Invoke($"ERROR: Invalid disk path format: {sourcePath}");
+                            if (resolvedSourcePath != sourcePath)
+                            {
+                                logger?.Invoke($"ERROR: Failed to resolve drive letter '{sourcePath}' to physical disk");
+                            }
                             return -11;
                         }
-                        logger?.Invoke($"Backing up disk: {diskNumber} ({sourcePath})");
+                        logger?.Invoke($"Backing up disk: {diskNumber} ({resolvedSourcePath})");
 
                         // DIAGNOSTIC: Log right before calling C++ function
                         logger?.Invoke($"[DIAGNOSTIC] About to call BackupDisk({diskNumber}, {destPath}, {job.IncludeSystemState}, {job.CompressData}, exclusions: {exclusionCount})");
@@ -1845,10 +1853,17 @@ namespace SecureServerBackupService
                 // DISK BACKUPS: Now supports true incremental using WIM_FLAG_REFERENCE!
                 if (job.Target == BackupTarget.Disk)
                 {
-                    int diskNumber = ExtractDiskNumber(sourcePath);
+                    // Try to resolve drive letter to physical disk if necessary
+                    string resolvedSourcePath = ResolveDriveLetterToPhysicalDisk(sourcePath, logger);
+
+                    int diskNumber = ExtractDiskNumber(resolvedSourcePath);
                     if (diskNumber < 0)
                     {
                         logger?.Invoke($"ERROR: Invalid disk path format: {sourcePath}");
+                        if (resolvedSourcePath != sourcePath)
+                        {
+                            logger?.Invoke($"ERROR: Failed to resolve drive letter '{sourcePath}' to physical disk");
+                        }
                         return -11;
                     }
 
@@ -1912,10 +1927,17 @@ namespace SecureServerBackupService
                 // DISK BACKUPS: Now supports true differential using WIM_FLAG_REFERENCE!
                 if (job.Target == BackupTarget.Disk)
                 {
-                    int diskNumber = ExtractDiskNumber(sourcePath);
+                    // Try to resolve drive letter to physical disk if necessary
+                    string resolvedSourcePath = ResolveDriveLetterToPhysicalDisk(sourcePath, logger);
+
+                    int diskNumber = ExtractDiskNumber(resolvedSourcePath);
                     if (diskNumber < 0)
                     {
                         logger?.Invoke($"ERROR: Invalid disk path format: {sourcePath}");
+                        if (resolvedSourcePath != sourcePath)
+                        {
+                            logger?.Invoke($"ERROR: Failed to resolve drive letter '{sourcePath}' to physical disk");
+                        }
                         return -11;
                     }
 
@@ -2087,6 +2109,76 @@ namespace SecureServerBackupService
 
         // Retention logic simplified: Each backup type (Full/Incremental/Differential) 
         // overwrites its own file. For multiple versions, implement versioning later.
+
+        /// <summary>
+        /// Attempts to find the physical disk number for a drive letter using WMI.
+        /// Returns "\\.\PHYSICALDRIVE{number}" format if found, otherwise returns the original path.
+        /// </summary>
+        private string ResolveDriveLetterToPhysicalDisk(string sourcePath, Action<string>? logger)
+        {
+            if (string.IsNullOrEmpty(sourcePath))
+                return sourcePath;
+
+            // If already a device path, return as-is
+            if (sourcePath.StartsWith(@"\\.\PHYSICALDRIVE", StringComparison.OrdinalIgnoreCase))
+                return sourcePath;
+
+            // If not a drive letter path, return as-is
+            if (sourcePath.Length < 2 || sourcePath[1] != ':' || !char.IsLetter(sourcePath[0]))
+                return sourcePath;
+
+            try
+            {
+                string driveLetter = sourcePath[0].ToString().ToUpperInvariant();
+                logger?.Invoke($"[INFO] Attempting to resolve drive letter '{driveLetter}' to physical disk...");
+
+                // Use WMI to find the physical disk
+                using (var searcher = new System.Management.ManagementObjectSearcher(
+                    $"SELECT Index FROM Win32_DiskDrive WHERE DeviceID LIKE '%{driveLetter}%'"))
+                {
+                    var results = searcher.Get();
+                    foreach (System.Management.ManagementObject obj in results)
+                    {
+                        if (obj["Index"] != null && int.TryParse(obj["Index"].ToString(), out int diskNumber))
+                        {
+                            string devicePath = $@"\\.\PHYSICALDRIVE{diskNumber}";
+                            logger?.Invoke($"[INFO] Successfully resolved drive '{driveLetter}' to {devicePath}");
+                            return devicePath;
+                        }
+                    }
+                }
+
+                // Alternative: Try to find disk via partition information
+                using (var searcher = new System.Management.ManagementObjectSearcher(
+                    $"SELECT DiskIndex FROM Win32_LogicalDiskToPartition WHERE Antecedent LIKE '%{driveLetter.ToLower()}%'"))
+                {
+                    var results = searcher.Get();
+                    foreach (System.Management.ManagementObject obj in results)
+                    {
+                        // Parse disk index from result
+                        string antecedent = obj["Antecedent"]?.ToString() ?? "";
+                        if (antecedent.Contains("Disk.Index="))
+                        {
+                            string indexStr = antecedent.Substring(antecedent.LastIndexOf("=") + 1).Trim('"', '\'');
+                            if (int.TryParse(indexStr, out int diskNumber))
+                            {
+                                string devicePath = $@"\\.\PHYSICALDRIVE{diskNumber}";
+                                logger?.Invoke($"[INFO] Successfully resolved drive '{driveLetter}' to {devicePath} via partition info");
+                                return devicePath;
+                            }
+                        }
+                    }
+                }
+
+                logger?.Invoke($"[WARNING] Could not resolve drive '{driveLetter}' to physical disk using WMI. Returning original path.");
+                return sourcePath;
+            }
+            catch (Exception ex)
+            {
+                logger?.Invoke($"[WARNING] Error resolving drive letter to physical disk: {ex.Message}. Using original path.");
+                return sourcePath;
+            }
+        }
 
         /// <summary>
         /// Extracts disk number from physical drive device path

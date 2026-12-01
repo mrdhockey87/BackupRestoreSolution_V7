@@ -300,18 +300,24 @@ namespace SecureServerBackupService
 
         public void UpdateJob(BackupJob updatedJob)
         {
+            System.Diagnostics.Debug.WriteLine($"[UpdateJob START] Attempting to update job '{updatedJob.Name}' (ID: {updatedJob.Id}), IsCurrentlyRunning: {updatedJob.IsCurrentlyRunning}");
+
+            LoadJobs();
+            System.Diagnostics.Debug.WriteLine($"[UpdateJob] Loaded {jobs.Count} jobs from file");
+
             var existingJob = jobs.FirstOrDefault(j => j.Id == updatedJob.Id);
             if (existingJob != null)
             {
+                System.Diagnostics.Debug.WriteLine($"[UpdateJob] Found existing job '{existingJob.Name}', replacing...");
                 // Remove old and add updated
                 jobs.Remove(existingJob);
                 jobs.Add(updatedJob);
                 SaveJobs();
-                System.Diagnostics.Debug.WriteLine($"[UPDATE] Job '{updatedJob.Name}' updated successfully");
+                System.Diagnostics.Debug.WriteLine($"[UpdateJob] Job '{updatedJob.Name}' updated successfully, IsCurrentlyRunning is now: {updatedJob.IsCurrentlyRunning}");
             }
             else
             {
-                System.Diagnostics.Debug.WriteLine($"[UPDATE ERROR] Job '{updatedJob.Name}' not found");
+                System.Diagnostics.Debug.WriteLine($"[UPDATE ERROR] Job '{updatedJob.Name}' not found in list. Available jobs: {string.Join(", ", jobs.Select(j => $"{j.Name} ({j.Id})"))}");
             }
         }
 

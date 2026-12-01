@@ -39,13 +39,24 @@ namespace SecureServerBackup.WinForms
 
 		private void LoadBackupJobs()
 		{
+			// Add a small delay to ensure file writes are flushed
+			System.Threading.Thread.Sleep(100);
+
 			var jobs = jobManager.GetAllJobs();
+			System.Diagnostics.Debug.WriteLine($"[LoadBackupJobs] Loaded {jobs.Count} jobs");
+			foreach (var job in jobs)
+			{
+				System.Diagnostics.Debug.WriteLine($"  - {job.Name}: IsCurrentlyRunning={job.IsCurrentlyRunning}");
+			}
 
 			backupJobsPanel.SuspendLayout();
 
 			Control actionPanel = backupJobsPanel.Controls[0];
 			backupJobsPanel.Controls.Clear();
 			backupJobsPanel.Controls.Add(actionPanel);
+			actionPanel.Width = backupJobsPanel.Width;
+			
+			backupJobsPanel.BackColor = WinFormsThemeManager.CardBorderColor;
 
 			foreach (BackupJob job in jobs.OrderBy(job => job.Name))
 			{
@@ -66,33 +77,46 @@ namespace SecureServerBackup.WinForms
 		{
 			var card = new Panel
 			{
-				Height = 188,
+				Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+				AutoSize = true,
+				AutoSizeMode = AutoSizeMode.GrowAndShrink,
 				BackColor = WinFormsThemeManager.PanelBackground,
 				Margin = new Padding(0, 0, 0, 12),
 				Padding = new Padding(14),
 				Tag = BackupJobCardTag
 			};
-			card.Paint += (_, e) =>
+			/*
+			card.Paint += (sender, e) =>
 			{
-				ControlPaint.DrawBorder(e.Graphics, card.ClientRectangle, WinFormsThemeManager.CardBorderColor, ButtonBorderStyle.Solid);
-			};
+				// Draw border around the card
+				if (card.Width > 0 && card.Height > 0)
+				{
+					using (var pen = new Pen(WinFormsThemeManager.CardBorderColor, 1f))
+					{
+						e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1);
+					}
+				}
+			};*/
 
 			var root = new TableLayoutPanel
 			{
-				Dock = DockStyle.Fill,
 				ColumnCount = 2,
 				RowCount = 1,
-				Margin = new Padding(0)
+				Margin = new Padding(0),
+				AutoSize = true,
+				AutoSizeMode = AutoSizeMode.GrowAndShrink,
+				MinimumSize = new Size(500, 0)  // Will be updated by ResizeBackupJobCards
 			};
 			root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-			root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 155F));
+			root.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
 			var infoLayout = new TableLayoutPanel
 			{
-				Dock = DockStyle.Fill,
 				ColumnCount = 2,
 				RowCount = 6,
-				Margin = new Padding(0)
+				Margin = new Padding(0),
+				AutoSize = true,
+				AutoSizeMode = AutoSizeMode.GrowAndShrink
 			};
 			infoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150F));
 			infoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
@@ -121,7 +145,6 @@ namespace SecureServerBackup.WinForms
 
 			var actionsPanel = new FlowLayoutPanel
 			{
-				Dock = DockStyle.Top,
 				FlowDirection = System.Windows.Forms.FlowDirection.TopDown,
 				WrapContents = false,
 				AutoSize = true,
@@ -131,6 +154,10 @@ namespace SecureServerBackup.WinForms
 			actionsPanel.Controls.Add(CreateJobActionButton("Run Now", WinFormsThemeManager.ButtonBackground, async (_, _) => await RunBackupJobHelper.RunBackupJobAsync(this,	job)));
 			actionsPanel.Controls.Add(CreateJobActionButton("Edit", WinFormsThemeManager.ButtonBackground, (_, _) => EditBackupJob(job)));
 			actionsPanel.Controls.Add(CreateJobActionButton("Delete", WinFormsThemeManager.DangerColor, (_, _) => DeleteBackupJob(job)));
+			if (job.IsCurrentlyRunning)
+			{
+				actionsPanel.Controls.Add(CreateJobActionButton("Clear Running Status", WinFormsThemeManager.WarningColor, (_, _) => ClearJobRunningStatus(job)));
+			}
 
 			root.Controls.Add(infoLayout, 0, 0);
 			root.Controls.Add(actionsPanel, 1, 0);
@@ -255,6 +282,48 @@ namespace SecureServerBackup.WinForms
 				CustomDialogService.ShowInfo(this,$"Failed to delete backup job: {ex.Message}","Delete Error");
 			}
 		}
+
+		private void ClearJobRunningStatus(BackupJob job)
+		{
+			CustomDialogResult result = CustomDialogService.ShowQuestion(this, 
+					$"Clear the running status for job '{job.Name}'? This should only be done if the job is stuck.",
+					"Confirm Clear Running Status");
+
+			if (result != CustomDialogResult.Yes)
+			{
+				return;
+			}
+
+			try
+			{
+				// Get the latest job from the manager to ensure we have the current state
+				var latestJob = jobManager.GetJob(job.Id);
+				if (latestJob == null)
+				{
+					CustomDialogService.ShowInfo(this, $"Job '{job.Name}' not found.", "Error");
+					return;
+				}
+
+				latestJob.IsCurrentlyRunning = false;
+				System.Diagnostics.Debug.WriteLine($"[ClearRunning] Setting job '{latestJob.Name}' IsCurrentlyRunning to false");
+
+				// Use UpdateJob which now loads from file first
+				jobManager.UpdateJob(latestJob);
+				System.Diagnostics.Debug.WriteLine($"[ClearRunning] UpdateJob completed");
+
+				// Force reload from file to ensure we get the saved state
+				LoadBackupJobs();
+				System.Diagnostics.Debug.WriteLine($"[ClearRunning] LoadBackupJobs completed");
+
+				CustomDialogService.ShowInfo(this, "Job running status cleared successfully.", "Success");
+			}
+			catch (Exception ex)
+			{
+				System.Diagnostics.Debug.WriteLine($"[ClearRunning] Exception: {ex.Message}");
+				CustomDialogService.ShowInfo(this, $"Failed to clear running status: {ex.Message}", "Clear Status Error");
+			}
+		}
+
 		public void ShowActivityTab()
 		{
 			OpenActivityManagement();
@@ -349,12 +418,13 @@ namespace SecureServerBackup.WinForms
 		{
 			var panel = new TableLayoutPanel
 			{
-				AutoSize = true,
+				AutoSize = false,
 				ColumnCount = 2,
 				RowCount = 1,
-				Margin = new Padding(0, 0, 0, 12),
+				Margin = new Padding(0, 0, 0, 10),
 				Padding = new Padding(10, 10, 10, 8),
-				BackColor = WinFormsThemeManager.PanelBackground
+				BackColor = WinFormsThemeManager.PanelBackground,
+				Dock = DockStyle.Top
 			};
 
 			panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -970,7 +1040,16 @@ namespace SecureServerBackup.WinForms
 			{
 				if (control is Panel card && string.Equals(card.Tag as string, BackupJobCardTag, StringComparison.Ordinal))
 				{
+					card.MinimumSize = new Size(width, 0);
+					card.MaximumSize = new Size(width, 0);
 					card.Width = width;
+
+					// Also set MinimumSize on the root TableLayoutPanel inside the card
+					if (card.Controls.Count > 0 && card.Controls[0] is TableLayoutPanel root)
+					{
+						root.MinimumSize = new Size(width - card.Padding.Left - card.Padding.Right, 0);
+						root.MaximumSize = new Size(width - card.Padding.Left - card.Padding.Right, 0);
+					}
 				}
 			}
 		}

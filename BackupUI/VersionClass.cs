@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.12.40";
+        private static readonly string version_fallback_number = "7.4.12.41";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,18 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.12.42 Fixed the missing borders sort of by making the background color of the tab match the
+ *                    CardBorderColor so it looks like there is a border around the jobs, however it also 
+ *                    causes a border around the top controls on the backup tab of the main form. Also
+ *                    fixed the clear running button being off the edge of the job card and the card not
+ *                    resizing properly. Copilot had a lot of trouble doing that. mdail 12/1/2026
+ *  Version 7.4.12.41 Fixed incremental/differential disk backups failing with "Invalid disk path format".
+ *                    When jobs stored drive letters (e.g., "W:\") instead of physical device paths
+ *                    (e.g., "\\\\.\\\\ PHYSICALDRIVE5"), the C++ engine would reject the path with error code -11.
+ *                    Added ResolveDriveLetterToPhysicalDisk() method that uses WMI to convert drive letters
+ *                    to physical disk numbers and constructs proper device paths. Applied resolution to Full,
+ *                    Incremental, and Differential backup flows. Added "Clear Running Status" button to
+ *                    MainForm for stuck jobs where IsCurrentlyRunning remains true. mdail 12/1/2026
  *  Version 7.4.12.40 Added Windows PE support for restore-only mode. When running in Windows PE,
  *                    the application detects the environment and disables service-dependent features.
  *                    Schedule Management tab is hidden, UI focuses on Restore tab, and service status
