@@ -6,6 +6,7 @@ namespace SecureServerBackupCommon
     /// Shared DTO for backup progress information between BackupService and BackupUI
     /// Version 6.0.1.19: Added CurrentFile to display real-time file names
     /// Version 6.1.4.0: Added IsVerifying phase indicator for backup completion verification
+    /// Version 7.4.12.47: Added TempDirectoryPath and MountPath for cleanup coordination
     /// </summary>
     public class BackupProgress
     {
@@ -17,5 +18,7 @@ namespace SecureServerBackupCommon
         public bool Success { get; set; }
         public string? ErrorMessage { get; set; }
         public bool IsVerifying { get; set; }  // v6.1.4.0: True when in verification phase after backup
+        public string? TempDirectoryPath { get; set; }  // v7.4.12.47: Temp directory used by this operation
+        public string? MountPath { get; set; }  // v7.4.12.47: Mount path for restore operations
     }
 }

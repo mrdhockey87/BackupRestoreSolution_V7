@@ -98,6 +98,11 @@ namespace SecureServerBackup.WinForms
 		{
 			_loadingCancellationTokenSource?.Cancel();
 			_loadingCancellationTokenSource?.Dispose();
+
+			// Cleanup temp files when form closes (abort or complete)
+			// Fire and forget - don't wait for cleanup to complete
+			var sessionId = Guid.NewGuid().ToString("N");
+			_ = TempFileCleanupManager.CleanupAsync(sessionId);
 		}
 
 		private async void RestoreItemSelectionForm_Shown(object? sender, EventArgs e)

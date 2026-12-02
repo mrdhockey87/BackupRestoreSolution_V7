@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SecureServerBackupCommon;  // v6.0.1.19: Reference shared BackupProgress DTO
@@ -102,6 +104,15 @@ namespace SecureServerBackupService
         {
             if (_runningJobs.TryGetValue(jobId, out var state))
             {
+                // Check for progress stall - if no update for more than 30 seconds, add warning
+                if (state.IsRunning && DateTime.Now - state.LastUpdate > TimeSpan.FromSeconds(30))
+                {
+                    // Calculate stall duration
+                    int stallSeconds = (int)(DateTime.Now - state.LastUpdate).TotalSeconds;
+                    // Don't modify the actual message, just return as-is
+                    // But the absence of updates will itself be diagnostic
+                }
+
                 return new BackupProgress
                 {
                     JobId = jobId,
@@ -111,7 +122,9 @@ namespace SecureServerBackupService
                     CurrentFile = state.CurrentFile,  // NEW: Include current file in progress
                     Success = state.Success,
                     ErrorMessage = state.ErrorMessage,
-                    IsVerifying = state.IsVerifying  // NEW: Include verification phase
+                    IsVerifying = state.IsVerifying,  // NEW: Include verification phase
+                    TempDirectoryPath = state.TempDirectoryPath,  // NEW: v7.4.12.47
+                    MountPath = state.MountPath  // NEW: v7.4.12.47
                 };
             }
 
@@ -141,6 +154,50 @@ namespace SecureServerBackupService
             }
         }
 
+        /// <summary>
+        /// Set the temporary directory path for a job (used for cleanup coordination).
+        /// </summary>
+        public void SetTempDirectoryPath(Guid jobId, string? tempPath)
+        {
+            if (_runningJobs.TryGetValue(jobId, out var state))
+            {
+                state.TempDirectoryPath = tempPath;
+            }
+        }
+
+        /// <summary>
+        /// Set the mount path for a restore job (used for cleanup coordination).
+        /// </summary>
+        public void SetMountPath(Guid jobId, string? mountPath)
+        {
+            if (_runningJobs.TryGetValue(jobId, out var state))
+            {
+                state.MountPath = mountPath;
+            }
+        }
+
+        /// <summary>
+        /// Get all currently running jobs (both backup and restore).
+        /// </summary>
+        public IReadOnlyCollection<Guid> GetRunningJobIds()
+        {
+            return _runningJobs.Keys
+                .Where(jobId => _runningJobs.TryGetValue(jobId, out var state) && state.IsRunning)
+                .ToList();
+        }
+
+        /// <summary>
+        /// Get the temporary directory path for a specific job, if any.
+        /// </summary>
+        public string? GetTempDirectoryPath(Guid jobId)
+        {
+            if (_runningJobs.TryGetValue(jobId, out var state))
+            {
+                return state.TempDirectoryPath;
+            }
+            return null;
+        }
+
         private class BackupJobState
         {
             public Guid JobId { get; set; }
@@ -154,6 +211,8 @@ namespace SecureServerBackupService
             public DateTime LastUpdate { get; set; }
             public DateTime? EndTime { get; set; }
             public bool IsVerifying { get; set; }  // NEW: Track if in verification phase
+            public string? TempDirectoryPath { get; set; }  // NEW: v7.4.12.47: Temp directory used by this job
+            public string? MountPath { get; set; }  // NEW: v7.4.12.47: Mount path for restore operations
         }
     }
 }

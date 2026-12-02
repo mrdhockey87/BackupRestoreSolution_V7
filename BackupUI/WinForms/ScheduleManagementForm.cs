@@ -305,18 +305,22 @@ namespace SecureServerBackup.WinForms
 			{
 				BackupLogger.LogError("System", "Secure Server Backup Service is not installed on this system");
 				CustomDialogResult result = CustomDialogService.ShowQuestion(this,
-					"The Secure Server Backup Service is not installed on this system.\n\nThe service must be installed before backups can run.\n\nTo install the service:\n1. Open PowerShell as Administrator\n2. Navigate to the solution folder\n3. Run: .\\Install-BackupService.ps1\n\nWould you like to open the solution folder now?",
+					"The Secure Server Backup Service is not installed on this system.\n\nWould you like to open the Service Management window to install it?",
 					"Service Not Installed");
 				if (result == CustomDialogResult.Yes)
 				{
 					try
 					{
-						string solutionDir = System.IO.Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location) ?? string.Empty;
-						solutionDir = System.IO.Path.GetFullPath(System.IO.Path.Combine(solutionDir, "..", "..", ".."));
-						Process.Start("explorer.exe", solutionDir);
+						using var form = new ServiceManagementForm();
+						form.ShowDialog(this);
 					}
-					catch
+					catch (Exception ex)
 					{
+						BackupLogger.LogError("System", $"Error opening Service Management Form: {ex.Message}");
+						CustomDialogService.ShowError(
+							this,
+							$"Error opening Service Management window: {ex.Message}",
+							"Error");
 					}
 				}
 				return false;

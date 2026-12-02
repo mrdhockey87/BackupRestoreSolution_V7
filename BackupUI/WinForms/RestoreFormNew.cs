@@ -94,6 +94,9 @@ namespace SecureServerBackup.WinForm
 
 			// WPF had Checked handlers on both radios; one CheckedChanged covers both.
 			rbRestoreSelected.CheckedChanged += (s, e) => pnlItemSelection.Visible = rbRestoreSelected.Checked;
+
+			// Add cleanup handler when form closes
+			this.FormClosing += RestoreFormNew_FormClosing;
 		}
 
 		public RestoreFormNew(AvailableBackupInfo backup, bool requireAlternateDestination)
@@ -242,6 +245,14 @@ namespace SecureServerBackup.WinForm
 				}
 				imgCheckStates.Images.Add(bmp);
 			}
+		}
+
+		private void RestoreFormNew_FormClosing(object? sender, FormClosingEventArgs e)
+		{
+			// Cleanup temp files when form closes (abort or complete)
+			// Fire and forget - don't wait for cleanup to complete
+			var sessionId = Guid.NewGuid().ToString("N");
+			_ = TempFileCleanupManager.CleanupAsync(sessionId);
 		}
 
 		/// <summary>Runs a UI read on the UI thread (used by code that executes inside Task.Run).</summary>

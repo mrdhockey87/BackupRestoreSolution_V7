@@ -1134,6 +1134,40 @@ namespace SecureServerBackup.WinForms
 			}
 		}
 
+		/// <summary>
+		/// Removes child/descendant paths when a parent path is already selected.
+		/// For example, if both "\\.\PHYSICALDRIVE5" and "W:\" are selected,
+		/// keep only "\\.\PHYSICALDRIVE5" since it includes everything on that disk.
+		/// Also handles cases where a folder and its subfolders are both selected.
+		/// </summary>
+		private static IEnumerable<string> RemoveRedundantChildPaths(IEnumerable<string> paths)
+		{
+			var pathList = paths.OrderBy(p => p.Length).ToList(); // Sort by length (shorter = higher level)
+			var result = new List<string>();
+
+			foreach (string path in pathList)
+			{
+				// Check if this path is a child of any already-added path
+				bool isChild = result.Any(parentPath =>
+				{
+					// Normalize paths for comparison
+					string normalizedParent = Path.GetFullPath(parentPath).TrimEnd('\\');
+					string normalizedCurrent = Path.GetFullPath(path).TrimEnd('\\');
+
+					// A path is a child if it starts with the parent path followed by a separator
+					return normalizedCurrent.StartsWith(normalizedParent + "\\", StringComparison.OrdinalIgnoreCase) ||
+						   normalizedCurrent.StartsWith(normalizedParent + "/", StringComparison.OrdinalIgnoreCase);
+				});
+
+				if (!isChild)
+				{
+					result.Add(path);
+				}
+			}
+
+			return result;
+		}
+
 		private static void RestoreCheckedPaths(IEnumerable<DriveTreeItem> items, HashSet<string> paths)
 		{
 			foreach (DriveTreeItem item in items)
@@ -1657,14 +1691,15 @@ namespace SecureServerBackup.WinForms
 
 				if (existingJob != null)
 				{
-				    //added to try to get the job to save the file list mdail 10/23/2026
+					//added to try to get the job to save the file list mdail 10/23/2026
 					HashSet<string> checkedPaths = new(StringComparer.OrdinalIgnoreCase);
 					GetCheckedItemsRecursive_FullPaths(driveItems, checkedPaths);
-					job.SourcePaths = [.. checkedPaths];
+					// Filter out child paths when parent disk/volume is already selected
+					job.SourcePaths = [.. RemoveRedundantChildPaths(checkedPaths)];
 					// added to try to get the job to save the file list mdail 10/23/2026
 					job.Id = existingJob.Id;
 					jobManager.UpdateJob(job);
-				    PersistenceHelpers.PersistSelectedFileList(existingJob.Name, job);
+					PersistenceHelpers.PersistSelectedFileList(existingJob.Name, job);
 					ShowSuccess($"Backup job '{job.Name}' updated successfully!\n\nJob saved to:\nC:\\ProgramData\\SecureServerBackupService\\jobs.json", "Success");
 				}
 				else

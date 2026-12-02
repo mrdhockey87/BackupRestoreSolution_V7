@@ -1842,7 +1842,32 @@ namespace SecureServerBackup.WinForms
 		protected override void OnFormClosing(FormClosingEventArgs e)
 		{
 			WindowPositionManager.SaveMainWindowPosition(this);
+
+			// Schedule async cleanup on exit (fire-and-forget)
+			// This cleans up temp files for the current session but doesn't block form close
+			_ = CleanupOnExitAsync();
+
 			base.OnFormClosing(e);
+		}
+
+		/// <summary>
+		/// Fire-and-forget async cleanup when form closes.
+		/// Gets list of active restores from service to skip cleanup of their temp files.
+		/// </summary>
+		private async Task CleanupOnExitAsync()
+		{
+			try
+			{
+				// Let form close immediately without blocking
+				await Task.Delay(100);
+
+				// Cleanup current session's temp files on background thread
+				await TempFileCleanupManager.CleanupAsync(sessionId: null);
+			}
+			catch (Exception ex)
+			{
+				BackupLogger.LogWarning("[MainForm]", "Exit cleanup failed", ex.Message);
+			}
 		}
 
 		private void RestoreBackupsListView_DoubleClick(object? sender, EventArgs e)

@@ -21,6 +21,9 @@ namespace SecureServerBackup.WinForms
 		private bool abortRequested;
 		private DateTime? waitingStartTime;
 		private readonly Form owner;
+		private int lastProgressPercentage = -1;
+		private DateTime lastProgressUpdate = DateTime.Now;
+		private bool stallWarningShown = false;
 
 		public BackupProgressForm(Form _owner, Guid jobId, string jobName)
 		{
@@ -49,8 +52,27 @@ namespace SecureServerBackup.WinForms
 				}
 
 				waitingStartTime = null;
+
+				// Track progress for stall detection
+				if (progress.Percentage != lastProgressPercentage)
+				{
+					lastProgressPercentage = progress.Percentage;
+					lastProgressUpdate = DateTime.Now;
+					stallWarningShown = false; // Reset warning when progress moves
+				}
+
+				// Warn if progress hasn't moved in 90 seconds (but only warn once per stall)
+				if (progress.IsRunning && DateTime.Now - lastProgressUpdate > TimeSpan.FromSeconds(90) && !stallWarningShown)
+				{
+					stallWarningShown = true;
+					progressLabel.Text += " (Note: Backup appears to be stalled, but may still be processing)";
+				}
+
 				progressBar.Value = Math.Max(progressBar.Minimum, Math.Min(progressBar.Maximum, progress.Percentage));
-				progressLabel.Text = progress.Message;
+				if (!stallWarningShown)
+				{
+					progressLabel.Text = progress.Message;
+				}
 				percentageLabel.Text = $"{progress.Percentage}%";
 				currentFileTextBox.Text = progress.CurrentFile ?? string.Empty;
 

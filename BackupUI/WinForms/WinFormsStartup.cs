@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 using SecureServerBackup.Services;
+using SecureServerBackupCommon;
 
 namespace SecureServerBackup.WinForms
 {
@@ -34,7 +35,11 @@ namespace SecureServerBackup.WinForms
 				return;
 			}
 
-			Application.ApplicationExit += (_, _) => ReleaseSingleInstance();
+			Application.ApplicationExit += (_, _) =>
+			{
+				// No blocking cleanup on exit - MainForm.OnFormClosing handles fire-and-forget cleanup
+				ReleaseSingleInstance();
+			};
 
 			try
 			{
@@ -73,7 +78,7 @@ namespace SecureServerBackup.WinForms
 			try
 			{
 				splash.UpdateStatus("Checking components...");
-				await Task.Delay(150); // 👈 Replaced Thread.Sleep/DoEvents with true asynchronous delays
+				await Task.Delay(150);
 
 				splash.UpdateStatus("Verifying SecureServerBackupEngine.dll...");
 				CheckBackupEngineDll();
@@ -85,8 +90,6 @@ namespace SecureServerBackup.WinForms
 
 				splash.UpdateStatus("Loading main window...");
 
-				// 6. Instantiate the Main Window. We do NOT use a 'using' statement here
-				// because Application.Run(mainForm) takes over responsibility for disposing it.
 				var mainForm = new MainForm();
 				WinFormsThemeManager.ApplyTheme(mainForm);
 				await Task.Delay(150);
@@ -94,17 +97,14 @@ namespace SecureServerBackup.WinForms
 				splash.UpdateStatus("Ready!");
 				await Task.Delay(100);
 
-				// 7. Hide the splash screen first for a smooth visual transition
 				splash.Hide();
-
 				context.MainForm = mainForm;
-
-				// 6. Show the main form to the user
 				mainForm.Show();
-
-				// 7. Close the splash screen. Because we swapped the context.MainForm to 
-				// the mainForm above, closing the splash screen will NOT shut down the app.
 				splash.Close();
+
+				// Fire-and-forget cleanup of orphaned temp files after main window is visible
+				// This runs on thread pool thread and doesn't block UI
+				_ = CleanupTempFilesInBackgroundAsync();
 			}
 			catch (Exception ex)
 			{
@@ -114,11 +114,30 @@ namespace SecureServerBackup.WinForms
 			}
 			finally
 			{
-				// 9. Close the splash screen instance, which safely tears down its resources
 				if (!splash.IsDisposed)
 				{
 					splash.Close();
 				}
+			}
+		}
+
+		/// <summary>
+		/// Fire-and-forget async cleanup of orphaned temp directories.
+		/// Runs on thread pool thread to avoid blocking UI.
+		/// </summary>
+		private static async Task CleanupTempFilesInBackgroundAsync()
+		{
+			try
+			{
+				// Let app fully initialize and UI render
+				await Task.Delay(500);
+
+				// Run cleanup on thread pool thread
+				await TempFileCleanupManager.CleanupOrphanedDirectoriesAsync();
+			}
+			catch (Exception ex)
+			{
+				BackupLogger.LogWarning("[WinFormsStartup]", "Background cleanup failed", ex.Message);
 			}
 		}
 

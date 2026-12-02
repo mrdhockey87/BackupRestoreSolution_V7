@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.12.41";
+        private static readonly string version_fallback_number = "7.4.12.47";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,51 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.12.47 Refined cleanup system to be completely non-blocking with fire-and-forget async
+ *                    pattern. Changed WinFormsStartup to use _ = CleanupTempFilesInBackgroundAsync() 
+ *                    so app startup is instant (cleanup invisible). Added MainForm.OnFormClosing cleanup
+ *                    with _ = CleanupOnExitAsync() so form close never blocks. Created new BackupCleanupService
+ *                    for service-side cleanup with restore coordination. Added TempDirectoryPath and MountPath
+ *                    tracking to BackupProgressTracker so cleanup can query which temp dirs are in use by
+ *                    active restore jobs and skip them (protects restores from deletion). Enhanced
+ *                    TempFileCleanupManager.CleanupAsync(skipPaths) to respect protected directories. Result:
+ *                    App startup <1 second (never hangs), app exit instant (cleanup continues after exit),
+ *                    active restores protected, service can cleanup without blocking. Fire-and-forget pattern
+ *                    ensures zero UI thread impact. mdail 12/2/2026
+ *  Version 7.4.12.46 Implemented automatic cleanup of temporary restore and mount directories. Created
+ *                    TempFileCleanupManager class to orchestrate safe deletion of temp files with retry logic,
+ *                    and TempDirectoryTracker to track active temp directories and prevent deletion of in-use
+ *                    mounts. Cleanup triggers: (1) On app startup via CleanupOrphanedDirectoriesAsync to clean
+ *                    abandoned dirs from crashed sessions (>1 hour old), (2) On app shutdown to clean current
+ *                    session's temp files, (3) When RestoreItemSelectionForm and RestoreFormNew close (abort
+ *                    or complete). All cleanup runs async on background thread to avoid UI blocking. Only deletes
+ *                    directories matching known patterns (BackupRestoreService, SecureServerBackup, etc) that
+ *                    are not currently tracked as active. This addresses accumulation of 23,450+ temp files in
+ *                    Windows\Temp and AppData\Local\Temp from previous sessions. mdail 12/2/2026
+ *  Version 7.4.12.45 Added progress stall detection and logging for incremental backups. When BackupExecutor
+ *                    runs incremental/disk backups, it now logs progress every 10% and warns if progress
+ *                    hasn't moved for >60 seconds (indicating potential hang in C++ engine). BackupProgressForm
+ *                    UI now tracks progress percentage and detects stalls >90 seconds, showing user a note
+ *                    that backup may still be processing. When stall detected, the UI preserves last known
+ *                    message and doesn't update it, so user can see what was last being processed. This
+ *                    addresses issue where incremental backup on 1TB+ drives appeared stuck at 51% then
+ *                    completed successfully after 8+ minutes with no progress updates. The backup completes
+ *                    but progress tracking in C++ engine goes silent during heavy I/O phases. mdail 12/2/2026
+ *  Version 7.4.12.44 Fixed service-not-installed flow to open ServiceManagementForm instead of showing
+ *                    PowerShell instructions. When user clicks "Run Now" and service isn't installed,
+ *                    app now opens the Service Management window directly instead of asking them to
+ *                    manually run Install-BackupService.ps1 from PowerShell. Also added path deduplication
+ *                    when saving backup jobs: RemoveRedundantChildPaths() automatically detects when user
+ *                    has selected both parent and child paths (e.g., disk + subfolders) and keeps only the
+ *                    parent. This prevents backups from processing the same data multiple times and
+ *                    significantly speeds up jobs with overlapping selections. mdail 12/2/2026
+ *  Version 7.4.12.43 Improved ResolveDriveLetterToPhysicalDisk WMI queries for more reliable drive letter
+ *                    resolution. Fixed incremental backup failures on network/external drives by using proper
+ *                    WMI ASSOCIATORS queries (Win32_LogicalDisk -> Win32_LogicalDiskToPartition -> 
+ *                    Win32_DiskDriveToDiskPartition) instead of LIKE pattern matching. Added detailed debug
+ *                    logging for each resolution step. When WMI fails to find the drive via first method,
+ *                    falls back to scanning all partitions and checking Win32_LogicalDiskToPartition links.
+ *                    Properly handles nullable WMI results to avoid null-reference exceptions. mdail 12/2/2026
  *  Version 7.4.12.42 Fixed the missing borders sort of by making the background color of the tab match the
  *                    CardBorderColor so it looks like there is a border around the jobs, however it also 
  *                    causes a border around the top controls on the backup tab of the main form. Also

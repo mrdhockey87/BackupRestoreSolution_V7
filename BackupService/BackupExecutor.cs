@@ -1105,8 +1105,26 @@ namespace SecureServerBackupService
                         ProgressCallback? nativeCallback = null;
                         if (progressCallback != null)
                         {
+                            int lastLoggedPercentage = -1;
+                            DateTime lastProgressTime = DateTime.Now;
+
                             nativeCallback = (percentage, message) =>
                             {
+                                // Log every 10% increment to track progress
+                                if (percentage - lastLoggedPercentage >= 10 || percentage == 100 || percentage == 0)
+                                {
+                                    logger?.Invoke($"[PROGRESS] {percentage}% - {message ?? $"Progress: {percentage}%"}");
+                                    lastLoggedPercentage = percentage;
+                                }
+
+                                // Detect stalls: if percentage hasn't changed in > 60 seconds, log warning
+                                DateTime currentTime = DateTime.Now;
+                                if (currentTime - lastProgressTime > TimeSpan.FromSeconds(60))
+                                {
+                                    logger?.Invoke($"[WARNING] Backup progress appears stalled at {percentage}% for over 60 seconds. Last message: {message}");
+                                }
+                                lastProgressTime = currentTime;
+
                                 progressCallback(percentage, message ?? $"Progress: {percentage}%");
                             };
                         }
@@ -2132,40 +2150,96 @@ namespace SecureServerBackupService
                 string driveLetter = sourcePath[0].ToString().ToUpperInvariant();
                 logger?.Invoke($"[INFO] Attempting to resolve drive letter '{driveLetter}' to physical disk...");
 
-                // Use WMI to find the physical disk
+                // Step 1: Try WMI approach with ASSOCIATORS (most reliable)
+                string logicalDiskName = $"{driveLetter}:";
                 using (var searcher = new System.Management.ManagementObjectSearcher(
-                    $"SELECT Index FROM Win32_DiskDrive WHERE DeviceID LIKE '%{driveLetter}%'"))
+                    $"SELECT * FROM Win32_LogicalDisk WHERE Name = '{logicalDiskName}'"))
                 {
                     var results = searcher.Get();
-                    foreach (System.Management.ManagementObject obj in results)
+                    if (results.Count > 0)
                     {
-                        if (obj["Index"] != null && int.TryParse(obj["Index"].ToString(), out int diskNumber))
+                        logger?.Invoke($"[DEBUG] Found logical disk {logicalDiskName}");
+
+                        // Get partition for this logical disk
+                        using (var diskToPartition = new System.Management.ManagementObjectSearcher(
+                            $"ASSOCIATORS OF {{Win32_LogicalDisk.DeviceID='{logicalDiskName}'}} WHERE AssocClass = Win32_LogicalDiskToPartition"))
                         {
-                            string devicePath = $@"\\.\PHYSICALDRIVE{diskNumber}";
-                            logger?.Invoke($"[INFO] Successfully resolved drive '{driveLetter}' to {devicePath}");
-                            return devicePath;
+                            var partitionResults = diskToPartition.Get();
+                            if (partitionResults.Count > 0)
+                            {
+                                foreach (System.Management.ManagementObject partition in partitionResults)
+                                {
+                                    logger?.Invoke($"[DEBUG] Found partition: {partition["DeviceID"]}");
+
+                                    // Get disk for this partition
+                                    using (var partitionToDisk = new System.Management.ManagementObjectSearcher(
+                                        $"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{partition["DeviceID"]}'}} WHERE AssocClass = Win32_DiskDriveToDiskPartition"))
+                                    {
+                                        var diskResults = partitionToDisk.Get();
+                                        foreach (System.Management.ManagementObject disk in diskResults)
+                                        {
+                                            if (disk["Index"] != null && int.TryParse(disk["Index"].ToString(), out int diskNumber))
+                                            {
+                                                string devicePath = $@"\\.\PHYSICALDRIVE{diskNumber}";
+                                                logger?.Invoke($"[INFO] Successfully resolved drive '{driveLetter}' to {devicePath}");
+                                                return devicePath;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
 
-                // Alternative: Try to find disk via partition information
+                // Step 2: Alternative via Win32_DiskPartition for the logical disk
                 using (var searcher = new System.Management.ManagementObjectSearcher(
-                    $"SELECT DiskIndex FROM Win32_LogicalDiskToPartition WHERE Antecedent LIKE '%{driveLetter.ToLower()}%'"))
+                    $"SELECT * FROM Win32_DiskPartition"))
                 {
-                    var results = searcher.Get();
-                    foreach (System.Management.ManagementObject obj in results)
+                    var allPartitions = searcher.Get();
+
+                    foreach (System.Management.ManagementObject partition in allPartitions)
                     {
-                        // Parse disk index from result
-                        string antecedent = obj["Antecedent"]?.ToString() ?? "";
-                        if (antecedent.Contains("Disk.Index="))
+                        // Check Win32_LogicalDiskToPartition to see if this partition has our drive letter
+                        try
                         {
-                            string indexStr = antecedent.Substring(antecedent.LastIndexOf("=") + 1).Trim('"', '\'');
-                            if (int.TryParse(indexStr, out int diskNumber))
+                            object deviceId = partition["DeviceID"];
+                            if (deviceId == null) continue;
+
+                            using (var linkQuery = new System.Management.ManagementObjectSearcher(
+                                $"SELECT * FROM Win32_LogicalDiskToPartition WHERE Dependent LIKE '%{deviceId}%'"))
                             {
-                                string devicePath = $@"\\.\PHYSICALDRIVE{diskNumber}";
-                                logger?.Invoke($"[INFO] Successfully resolved drive '{driveLetter}' to {devicePath} via partition info");
-                                return devicePath;
+                                var linkResults = linkQuery.Get();
+                                foreach (System.Management.ManagementObject link in linkResults)
+                                {
+                                    object? antecedent = link["Antecedent"];
+                                    string? antecedentStr = antecedent?.ToString();
+                                    if (!string.IsNullOrEmpty(antecedentStr) && antecedentStr.Contains($"'{logicalDiskName}'"))
+                                    {
+                                        // This partition has our drive letter! Get the disk
+                                        logger?.Invoke($"[DEBUG] Found partition link for {logicalDiskName}: {deviceId}");
+
+                                        using (var diskQuery = new System.Management.ManagementObjectSearcher(
+                                            $"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{deviceId}'}} WHERE AssocClass = Win32_DiskDriveToDiskPartition"))
+                                        {
+                                            var diskResults = diskQuery.Get();
+                                            foreach (System.Management.ManagementObject disk in diskResults)
+                                            {
+                                                if (disk["Index"] != null && int.TryParse(disk["Index"].ToString(), out int diskNumber))
+                                                {
+                                                    string devicePath = $@"\\.\PHYSICALDRIVE{diskNumber}";
+                                                    logger?.Invoke($"[INFO] Successfully resolved drive '{driveLetter}' to {devicePath} via partition link");
+                                                    return devicePath;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
+                        }
+                        catch (Exception ex)
+                        {
+                            logger?.Invoke($"[DEBUG] Error checking partition: {ex.Message}");
                         }
                     }
                 }
