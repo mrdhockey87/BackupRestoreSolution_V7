@@ -252,7 +252,9 @@ namespace SecureServerBackup.WinForm
 			// Cleanup temp files when form closes (abort or complete)
 			// Fire and forget - don't wait for cleanup to complete
 			var sessionId = Guid.NewGuid().ToString("N");
-			_ = TempFileCleanupManager.CleanupAsync(sessionId);
+			//_ = TempFileCleanupManager.CleanupAsync(sessionId);
+			// Starts the cleanup helper and returns immediately.
+			BackupEngineInterop.TC_OnStartup();
 		}
 
 		/// <summary>Runs a UI read on the UI thread (used by code that executes inside Task.Run).</summary>

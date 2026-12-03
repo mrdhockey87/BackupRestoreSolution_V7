@@ -1630,28 +1630,25 @@ namespace SecureServerBackup.WinForms
 
 		internal static System.Collections.Generic.IReadOnlyList<string> GroupRestoreBackupEntries(BackupJob job, System.Collections.Generic.IEnumerable<string> backupEntries)
 		{
-			string[] entries = backupEntries
+			string[] entries = [.. backupEntries
 				.Where(path => !string.IsNullOrWhiteSpace(path))
-				.Distinct(StringComparer.OrdinalIgnoreCase)
-				.ToArray();
+				.Distinct(StringComparer.OrdinalIgnoreCase)];
 
 			if (job.Type != BackupType.SelectedFilesAndFolders || job.Target != BackupTarget.FilesAndFolders)
 			{
-				return entries
+				return [.. entries
 					.OrderByDescending(GetRestoreBackupEntryTimestamp)
-					.ThenByDescending(path => path, StringComparer.OrdinalIgnoreCase)
-					.ToArray();
+					.ThenByDescending(path => path, StringComparer.OrdinalIgnoreCase)];
 			}
 
-			return entries
+			return [.. entries
 				.GroupBy(path => GetRestoreBackupEntryTimestamp(path).Date)
 				.Select(group => group
 					.OrderByDescending(GetRestoreBackupEntryTimestamp)
 					.ThenByDescending(path => path, StringComparer.OrdinalIgnoreCase)
 					.First())
 				.OrderByDescending(GetRestoreBackupEntryTimestamp)
-				.ThenByDescending(path => path, StringComparer.OrdinalIgnoreCase)
-				.ToArray();
+				.ThenByDescending(path => path, StringComparer.OrdinalIgnoreCase)];
 		}
 
 		private static DateTime GetRestoreBackupEntryTimestamp(string backupPath)
@@ -1845,7 +1842,9 @@ namespace SecureServerBackup.WinForms
 
 			// Schedule async cleanup on exit (fire-and-forget)
 			// This cleans up temp files for the current session but doesn't block form close
-			_ = CleanupOnExitAsync();
+			//_ = CleanupOnExitAsync();
+			// Starts the cleanup helper and returns immediately.
+			SecureServerBackupCommon.BackupEngineInterop.TC_OnStartup();
 
 			base.OnFormClosing(e);
 		}
@@ -1859,14 +1858,15 @@ namespace SecureServerBackup.WinForms
 			try
 			{
 				// Let form close immediately without blocking
-				await Task.Delay(100);
+				//await Task.Delay(100);
 
 				// Cleanup current session's temp files on background thread
-				await TempFileCleanupManager.CleanupAsync(sessionId: null);
+				//await TempFileCleanupManager.CleanupAsync(sessionId: null);
 			}
 			catch (Exception ex)
 			{
-				BackupLogger.LogWarning("[MainForm]", "Exit cleanup failed", ex.Message);
+				System.Diagnostics.Debug.WriteLine($"CleanupOnExitAsync failed: {ex.Message}");
+				//BackupLogger.LogWarning("[MainForm]", "Exit cleanup failed", ex.Message);
 			}
 		}
 

@@ -4,17 +4,17 @@
 <!-- ================================================================
      AUTOMATIC SERVICE STOP BEFORE BUILD/REBUILD/CLEAN
      ================================================================
-     Automatically stops and uninstalls BackupRestoreService before
+     Automatically stops and uninstalls SecureServerBackupService before
      building BackupService project to prevent file locking issues
      ================================================================ -->
 <Target Name="StopServiceBeforeBuild" 
         BeforeTargets="BeforeBuild;BeforeRebuild;BeforeClean"
         Condition="'$(MSBuildProjectName)' == 'BackupService'">
     
-  <Message Importance="High" Text="[AUTO-CLEANUP] Stopping BackupRestoreService before build..." />
+  <Message Importance="High" Text="[AUTO-CLEANUP] Stopping SecureServerBackupService before build..." />
     
   <!-- Stop the service -->
-  <Exec Command="net stop BackupRestoreService" 
+  <Exec Command="net stop SecureServerBackupService" 
         IgnoreExitCode="true" 
         ContinueOnError="true" />
     
@@ -23,7 +23,7 @@
         IgnoreExitCode="true" />
     
   <!-- Delete the service -->
-  <Exec Command="sc delete BackupRestoreService" 
+  <Exec Command="sc delete SecureServerBackupService" 
         IgnoreExitCode="true" 
         ContinueOnError="true" />
     

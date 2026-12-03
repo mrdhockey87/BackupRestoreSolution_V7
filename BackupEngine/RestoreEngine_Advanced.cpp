@@ -208,7 +208,7 @@ namespace {
 
             // Try automated restore preparation (safe - just prepares, doesn't execute)
             // Copy registry hives to a restore staging area
-            std::wstring stagingPath = L"C:\\ProgramData\\BackupRestoreService\\SystemStateRestore";
+            std::wstring stagingPath = L"C:\\ProgramData\\SecureServerBackupService\\SystemStateRestore";
             
             try {
                 fs::create_directories(stagingPath);

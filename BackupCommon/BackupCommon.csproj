@@ -10,6 +10,7 @@
 	<UseWPF>true</UseWPF>
 	<AssemblyTitle>SecureServerBackupCommon</AssemblyTitle>
 	<Win32Resource>E:\VisualStudioProjects\BackupRestoreSolution\BackupRestoreSolution\BackupCommon\Resources\SSB_LogoWinIcosM.res</Win32Resource>
+	<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

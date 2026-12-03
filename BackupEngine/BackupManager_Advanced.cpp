@@ -40,7 +40,7 @@ static std::wstring GetCurrentJobName() {
 
 // ============================================================================
 // FILE-BASED LOGGING FOR BACKUPENGINE
-// Writes to %ProgramData%\BackupRestoreService\Logs\{JobName}.json
+// Writes to %ProgramData%\SecureServerBackupService\Logs\{JobName}.json
 // Falls back to engine.json if no job name is set
 // Uses same JSON format as BackupLogger.cs for consistency with backup logs
 // ============================================================================
@@ -164,8 +164,8 @@ namespace {
     std::wstring GetBackupEngineLogDir() {
         wchar_t programData[MAX_PATH];
         if (SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_COMMON_APPDATA, NULL, 0, programData))) {
-            std::wstring logDir = std::wstring(programData) + L"\\BackupRestoreService\\Logs";
-            CreateDirectoryW((std::wstring(programData) + L"\\BackupRestoreService").c_str(), NULL);
+            std::wstring logDir = std::wstring(programData) + L"\\SecureServerBackupService\\Logs";
+            CreateDirectoryW((std::wstring(programData) + L"\\SecureServerBackupService").c_str(), NULL);
             CreateDirectoryW(logDir.c_str(), NULL);
             return logDir;
         }

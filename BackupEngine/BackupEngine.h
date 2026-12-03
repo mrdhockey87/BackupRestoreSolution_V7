@@ -543,4 +543,11 @@ extern "C" {
     // Free a string returned by HVE_GetLastError().
     BACKUPENGINE_API void HVE_FreeStringHVE(const wchar_t* str);
 
+    // Called by the C# app at startup and shutdown. Each one launches the cleanup helper and returns.
+    BACKUPENGINE_API void TC_OnStartup();
+    BACKUPENGINE_API void TC_OnShutdown();
+
+    // rundll32 entry point. The signature is fixed by rundll32, so it can't be changed.
+    BACKUPENGINE_API void CALLBACK TC_RunCleanupEntry(HWND hwnd, HINSTANCE hinst, LPSTR lpszCmdLine, int nCmdShow);
+
 } // extern "C"

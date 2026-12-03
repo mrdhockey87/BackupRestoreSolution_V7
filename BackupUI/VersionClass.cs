@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.12.47";
+        private static readonly string version_fallback_number = "7.4.13.52";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,34 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.13.52 Fixed Newtonsoft.Json dependency resolution error in test infrastructure. Added
+ *                    explicit PackageReference for Newtonsoft.Json 13.0.3 to BackupService.Tests and
+ *                    BackupUI.Tests projects. Root cause: Microsoft.NET.Test.Sdk v18.10.0 has transitive
+ *                    dependency on Newtonsoft.Json 13.0.0 which wasn't being resolved at test runtime.
+ *                    All 232 tests now pass with no dependency errors. mdail 12/3/2026
+ *  Version 7.4.13.51 Enhanced TempDirectoryTracker with filesystem scanning and cleanup coordination.
+ *                    Added TempDirectoryStatus enum (Active, Orphaned, Cleaning, Cleaned) for lifecycle
+ *                    tracking. Implemented ScanForCleanupCandidates() to discover orphaned directories
+ *                    on disk with detailed metadata (size, age, file/dir counts). Implemented
+ *                    GetCleanupCandidatesOlderThan() for age-based filtering (10+ minute threshold).
+ *                    Added MarkAsOrphaned(), GetOrphanedDirectoryCount(), GetOrphanedDirectoriesTotalSize(),
+ *                    and GetAllTrackedDirectories() for comprehensive status tracking. All operations
+ *                    thread-safe with SyncLock. TempDirectoryTracker now provides full visibility into
+ *                    orphaned temp directories while respecting active directory registry. Works with
+ *                    TempCleaner.cpp (C++) which handles actual cleanup of known directories. mdail 12/3/2026
+ *  Version 7.4.13.50 Fix old coded paths from BackupRestoreService to SecureServerBackupService in the
+ *                    app to create temp files and in the TempCleaner. mdail 12/3/2026
+ *  Version 7.4.13.49 Moved the temp cleanup to the c++ so it will run totaly in the background and not
+ *                    block the UI thread. The cleanup will now run in a separate process that is started
+ *                    on app startup and shutdown and when the restore pages are closed. mdail 12/3/2026
+ *  Version 7.4.12.48 Fixed RestoreItemSelectionForm disappearing after loading when no selectable files
+ *                    found. Issue was form would show loading panel, complete async loading, then if zero
+ *                    items found, the MessageBox.Show() could appear behind the main window causing z-order
+ *                    confusion. Fixed by: (1) Setting TopMost = true while loading so form stays on top,
+ *                    (2) Resetting TopMost = false after loading completes, (3) Using CustomDialogService
+ *                    instead of MessageBox for better window focus handling. Now when user selects "No to
+ *                    all files" and form loads with zero items, the warning dialog properly appears and
+ *                    form closes cleanly without disappearing. mdail 12/3/2026
  *  Version 7.4.12.47 Refined cleanup system to be completely non-blocking with fire-and-forget async
  *                    pattern. Changed WinFormsStartup to use _ = CleanupTempFilesInBackgroundAsync() 
  *                    so app startup is instant (cleanup invisible). Added MainForm.OnFormClosing cleanup

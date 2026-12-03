@@ -169,7 +169,7 @@ All cleanup operations are logged via BackupLogger with job name `[TempCleanup]`
 - Failed to scan directories
 - Overall cleanup failures
 
-Logs are written to: `%ProgramData%\BackupRestoreService\Logs\[TempCleanup].json`
+Logs are written to: `%ProgramData%\SecureServerBackupService\Logs\[TempCleanup].json`
 
 ## Performance Characteristics
 

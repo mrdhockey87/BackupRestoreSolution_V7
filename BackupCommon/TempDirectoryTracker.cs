@@ -8,6 +8,7 @@ namespace SecureServerBackupCommon
 {
 	/// <summary>
 	/// Tracks active temporary directories to prevent deletion of in-use directories.
+	/// Also scans and identifies orphaned temp directories that need cleanup.
 	/// Thread-safe tracking of which temp directories are currently mounted or being processed.
 	/// </summary>
 	public static class TempDirectoryTracker
@@ -18,6 +19,17 @@ namespace SecureServerBackupCommon
 		private static readonly object SyncLock = new();
 
 		/// <summary>
+		/// Directory patterns we're responsible for cleaning (created by our app).
+		/// </summary>
+		private static readonly string[] KnownTempDirNames = new[]
+		{
+			"SecureServerBackupService",
+			"SecureServerBackup",
+			"BackupRestoreApp",
+			"BackupMounts",
+		};
+
+		/// <summary>
 		/// Information about a tracked temporary directory.
 		/// </summary>
 		public sealed class TempDirectoryInfo
@@ -26,6 +38,32 @@ namespace SecureServerBackupCommon
 			public string SessionId { get; set; } = string.Empty;
 			public DateTime RegisteredAt { get; set; } = DateTime.UtcNow;
 			public string? Description { get; set; }
+			public TempDirectoryStatus Status { get; set; } = TempDirectoryStatus.Active;
+		}
+
+		/// <summary>
+		/// Status of a temporary directory entry.
+		/// </summary>
+		public enum TempDirectoryStatus
+		{
+			Active,       // Currently in use by running operation
+			Orphaned,     // Not in use, available for cleanup
+			Cleaning,     // Currently being cleaned up
+			Cleaned       // Successfully cleaned
+		}
+
+		/// <summary>
+		/// Information about a directory and its contents that need cleanup.
+		/// </summary>
+		public sealed class CleanupCandidate
+		{
+			public string FullPath { get; set; } = string.Empty;
+			public string RootName { get; set; } = string.Empty;      // e.g., "SecureServerBackup"
+			public DateTime LastModified { get; set; }
+			public long SizeBytes { get; set; }
+			public int FileCount { get; set; }
+			public int DirectoryCount { get; set; }
+			public TimeSpan Age => DateTime.UtcNow - LastModified;
 		}
 
 		/// <summary>
@@ -43,7 +81,8 @@ namespace SecureServerBackupCommon
 					Path = Path.GetFullPath(path),
 					SessionId = sessionId,
 					Description = description,
-					RegisteredAt = DateTime.UtcNow
+					RegisteredAt = DateTime.UtcNow,
+					Status = TempDirectoryStatus.Active
 				};
 
 				ActiveDirectories[info.Path] = info;
@@ -66,6 +105,24 @@ namespace SecureServerBackupCommon
 		}
 
 		/// <summary>
+		/// Mark a directory as orphaned (not in use, available for cleanup).
+		/// </summary>
+		public static void MarkAsOrphaned(string path)
+		{
+			if (string.IsNullOrWhiteSpace(path))
+				return;
+
+			lock (SyncLock)
+			{
+				string fullPath = Path.GetFullPath(path);
+				if (ActiveDirectories.TryGetValue(fullPath, out var info))
+				{
+					info.Status = TempDirectoryStatus.Orphaned;
+				}
+			}
+		}
+
+		/// <summary>
 		/// Check if a directory is currently tracked as active.
 		/// </summary>
 		public static bool IsDirectoryActive(string path)
@@ -76,7 +133,11 @@ namespace SecureServerBackupCommon
 			lock (SyncLock)
 			{
 				string fullPath = Path.GetFullPath(path);
-				return ActiveDirectories.ContainsKey(fullPath);
+				if (ActiveDirectories.TryGetValue(fullPath, out var info))
+				{
+					return info.Status == TempDirectoryStatus.Active;
+				}
+				return false;
 			}
 		}
 
@@ -88,7 +149,7 @@ namespace SecureServerBackupCommon
 			lock (SyncLock)
 			{
 				return ActiveDirectories.Values
-					.Where(d => d.SessionId == sessionId)
+					.Where(d => d.SessionId == sessionId && d.Status == TempDirectoryStatus.Active)
 					.Select(d => d.Path)
 					.ToList();
 			}
@@ -101,8 +162,116 @@ namespace SecureServerBackupCommon
 		{
 			lock (SyncLock)
 			{
+				return ActiveDirectories.Values
+					.Where(d => d.Status == TempDirectoryStatus.Active)
+					.ToList();
+			}
+		}
+
+		/// <summary>
+		/// Get all tracked directories (including orphaned and being-cleaned ones).
+		/// </summary>
+		public static IReadOnlyList<TempDirectoryInfo> GetAllTrackedDirectories()
+		{
+			lock (SyncLock)
+			{
 				return ActiveDirectories.Values.ToList();
 			}
+		}
+
+		/// <summary>
+		/// Scan known temporary locations and return directories eligible for cleanup.
+		/// Returns directories that are not currently in the active list.
+		/// </summary>
+		public static IReadOnlyList<CleanupCandidate> ScanForCleanupCandidates()
+		{
+			var candidates = new List<CleanupCandidate>();
+
+			try
+			{
+				var tempPaths = new[]
+				{
+					Path.GetTempPath(),
+					Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Temp")
+				};
+
+				lock (SyncLock)
+				{
+					var activePathsLower = new HashSet<string>(
+						ActiveDirectories.Keys.Select(p => p.ToLowerInvariant()),
+						StringComparer.OrdinalIgnoreCase);
+
+					foreach (var tempRoot in tempPaths)
+					{
+						if (!Directory.Exists(tempRoot))
+							continue;
+
+						foreach (var knownDir in KnownTempDirNames)
+						{
+							var targetPath = Path.Combine(tempRoot, knownDir);
+							if (!Directory.Exists(targetPath))
+								continue;
+
+							// Skip if actively in use
+							if (activePathsLower.Contains(targetPath.ToLowerInvariant()))
+								continue;
+
+							try
+							{
+								var dirInfo = new DirectoryInfo(targetPath);
+								var candidate = new CleanupCandidate
+								{
+									FullPath = targetPath,
+									RootName = knownDir,
+									LastModified = dirInfo.LastWriteTimeUtc,
+									SizeBytes = GetDirectorySize(targetPath, out int fileCount, out int dirCount),
+									FileCount = fileCount,
+									DirectoryCount = dirCount
+								};
+
+								candidates.Add(candidate);
+							}
+							catch
+							{
+								// Skip inaccessible directories
+								continue;
+							}
+						}
+					}
+				}
+			}
+			catch
+			{
+				// If scanning fails, return empty list rather than throwing
+			}
+
+			return candidates;
+		}
+
+		/// <summary>
+		/// Get cleanup candidates older than the specified minimum age.
+		/// </summary>
+		public static IReadOnlyList<CleanupCandidate> GetCleanupCandidatesOlderThan(TimeSpan minimumAge)
+		{
+			var allCandidates = ScanForCleanupCandidates();
+			return allCandidates.Where(c => c.Age >= minimumAge).ToList();
+		}
+
+		/// <summary>
+		/// Get total disk usage of all orphaned temp directories.
+		/// </summary>
+		public static long GetOrphanedDirectoriesTotalSize()
+		{
+			var candidates = ScanForCleanupCandidates();
+			return candidates.Sum(c => c.SizeBytes);
+		}
+
+		/// <summary>
+		/// Get the count of orphaned directories requiring cleanup.
+		/// </summary>
+		public static int GetOrphanedDirectoryCount()
+		{
+			return ScanForCleanupCandidates().Count;
 		}
 
 		/// <summary>
@@ -123,8 +292,49 @@ namespace SecureServerBackupCommon
 		{
 			lock (SyncLock)
 			{
-				return ActiveDirectories.Count;
+				return ActiveDirectories.Values.Count(d => d.Status == TempDirectoryStatus.Active);
 			}
+		}
+
+		/// <summary>
+		/// Helper: Calculate directory size recursively and count files/directories.
+		/// </summary>
+		private static long GetDirectorySize(string path, out int fileCount, out int dirCount)
+		{
+			fileCount = 0;
+			dirCount = 0;
+			long size = 0;
+
+			try
+			{
+				var dirInfo = new DirectoryInfo(path);
+
+				// Count and sum files
+				foreach (var file in dirInfo.EnumerateFiles("*", SearchOption.AllDirectories))
+				{
+					try
+					{
+						size += file.Length;
+						fileCount++;
+					}
+					catch
+					{
+						// Skip inaccessible files
+					}
+				}
+
+				// Count directories
+				foreach (var dir in dirInfo.EnumerateDirectories("*", SearchOption.AllDirectories))
+				{
+					dirCount++;
+				}
+			}
+			catch
+			{
+				// Return partial count on error
+			}
+
+			return size;
 		}
 	}
 }

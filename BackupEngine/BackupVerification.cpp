@@ -139,7 +139,7 @@ namespace {
 
     std::wstring CreateSSBWorkRoot(int imageIndex) {
         std::wstringstream ss;
-        ss << GetTempRoot() << L"BackupRestoreService\\SSB\\" << GetCurrentProcessId() << L"_" << GetTickCount64() << L"_" << imageIndex;
+        ss << GetTempRoot() << L"SecureServerBackupService\\SSB\\" << GetCurrentProcessId() << L"_" << GetTickCount64() << L"_" << imageIndex;
         return ss.str();
     }
 
@@ -192,7 +192,7 @@ namespace {
             return backupPath;
         }
 
-        fs::path stagingDir = fs::path(GetTempRoot()) / L"BackupRestoreService" / L"SSBStaging";
+        fs::path stagingDir = fs::path(GetTempRoot()) / L"SecureServerBackupService" / L"SSBStaging";
         std::error_code ec;
         fs::create_directories(stagingDir, ec);
         if (ec) {

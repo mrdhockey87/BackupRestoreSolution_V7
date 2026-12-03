@@ -124,7 +124,7 @@ namespace SecureServerBackupService
 								}
 
 								// Check if this matches our patterns
-								var knownPatterns = new[] { "BackupRestoreService", "SecureServerBackup", "BackupRestoreApp", "BackupMounts" };
+								var knownPatterns = new[] { "SecureServerBackupService", "SecureServerBackup", "BackupRestoreApp", "BackupMounts" };
 								bool isOurPattern = knownPatterns.Any(pattern =>
 									subDir.Name.Contains(pattern, StringComparison.OrdinalIgnoreCase));
 

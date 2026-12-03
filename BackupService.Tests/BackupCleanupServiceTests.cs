@@ -36,7 +36,7 @@ public sealed class BackupCleanupServiceTests
 		Guid jobId = Guid.NewGuid();
 		tracker.StartJob(jobId);
 
-		string tempDir = Path.Combine(Path.GetTempPath(), "BackupRestoreService_Test");
+		string tempDir = Path.Combine(Path.GetTempPath(), "SecureServerBackupService_Test");
 		tracker.SetTempDirectoryPath(jobId, tempDir);
 
 		// Verify the temp path is set correctly

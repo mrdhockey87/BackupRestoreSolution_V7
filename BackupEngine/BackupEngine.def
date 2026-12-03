@@ -1,0 +1,5 @@
+LIBRARY BackupEngine
+EXPORTS
+    TC_OnStartup
+    TC_OnShutdown
+    TC_RunCleanupEntry

@@ -102,7 +102,9 @@ namespace SecureServerBackup.WinForms
 			// Cleanup temp files when form closes (abort or complete)
 			// Fire and forget - don't wait for cleanup to complete
 			var sessionId = Guid.NewGuid().ToString("N");
-			_ = TempFileCleanupManager.CleanupAsync(sessionId);
+			//_ = TempFileCleanupManager.CleanupAsync(sessionId);
+			// Starts the cleanup helper and returns immediately.
+			BackupEngineInterop.TC_OnStartup();
 		}
 
 		private async void RestoreItemSelectionForm_Shown(object? sender, EventArgs e)
@@ -116,6 +118,9 @@ namespace SecureServerBackup.WinForms
 			}
 
 			System.Diagnostics.Debug.WriteLine($"RestoreItemSelectionForm_Shown: Starting for {RestorePoint.DisplayName}");
+
+			// Keep form on top while loading so MessageBox doesn't hide it
+			this.TopMost = true;
 
 			// Ensure loading panel is visible and styled
 			pnlLoading.Visible = true;
@@ -165,6 +170,7 @@ namespace SecureServerBackup.WinForms
 			{
 				System.Diagnostics.Debug.WriteLine($"RestoreItemSelectionForm_Shown: Operation cancelled");
 				pnlLoading.Visible = false;
+				this.TopMost = false;
 				DialogResult = DialogResult.Cancel;
 				Close();
 				return;
@@ -173,14 +179,18 @@ namespace SecureServerBackup.WinForms
 			{
 				System.Diagnostics.Debug.WriteLine($"RestoreItemSelectionForm_Shown: Exception: {ex.Message}");
 				pnlLoading.Visible = false;
-				MessageBox.Show(this, $"Failed to load backup contents: {ex.Message}", "Load Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+				this.TopMost = false;
+				CustomDialogService.ShowError(this, 
+					$"Failed to load backup contents: {ex.Message}", 
+					"Load Error");
 				DialogResult = DialogResult.Cancel;
 				Close();
 				return;
 			}
 
-			// Hide loading panel
+			// Hide loading panel and restore normal window behavior
 			pnlLoading.Visible = false;
+			this.TopMost = false;  // Return to normal z-order
 			nextButton!.Enabled = itemsDataGridView!.Rows.Count > 0;
 			selectAllButton!.Enabled = itemsDataGridView.Rows.Count > 0;
 			unselectAllButton!.Enabled = itemsDataGridView.Rows.Count > 0;
@@ -189,7 +199,10 @@ namespace SecureServerBackup.WinForms
 
 			if (itemsDataGridView.Rows.Count == 0)
 			{
-				MessageBox.Show(this, "No selectable files or folders were found for the selected restore point.", "Restore Items Unavailable", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+				// Use CustomDialogService for better window handling
+				CustomDialogService.ShowWarning(this, 
+					"No selectable files or folders were found for the selected restore point.", 
+					"Restore Items Unavailable");
 				DialogResult = DialogResult.Cancel;
 				Close();
 			}

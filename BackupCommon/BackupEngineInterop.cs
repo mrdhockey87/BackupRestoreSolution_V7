@@ -434,5 +434,14 @@ namespace SecureServerBackupCommon
 			int snapshotIndex,
 			FileEntryCallback callback,
 			LogCallback? logCallback);
+		//below are for temp file cleanup interop mdail 12/3/2026
+		[DllImport(DllName, EntryPoint = "TC_OnStartup", CallingConvention = CallingConvention.Cdecl)]
+		public static extern void TC_OnStartup();
+
+		[DllImport(DllName, EntryPoint = "TC_OnShutdown", CallingConvention = CallingConvention.Cdecl)]
+		public static extern void TC_OnShutdown();
+
+		public static void OnStartup() => TC_OnStartup();
+		public static void OnShutdown() => TC_OnShutdown();
 	}
 }

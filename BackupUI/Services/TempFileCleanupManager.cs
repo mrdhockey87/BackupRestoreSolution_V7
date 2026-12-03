@@ -25,7 +25,7 @@ namespace SecureServerBackup.Services
 		/// </summary>
 		private static readonly string[] KnownTempPatterns = new[]
 		{
-			"BackupRestoreService",
+			"SecureServerBackupService",
 			"SecureServerBackup",
 			"BackupRestoreApp",
 			"BackupMounts"
@@ -239,7 +239,7 @@ namespace SecureServerBackup.Services
 						catch (Exception ex) when (!(ex is OutOfMemoryException))
 						{
 							// Log but continue with other files
-							Debug.WriteLine($"[TempCleanup] Failed to delete file {file.FullName}: {ex.Message}");
+							Debug.WriteLine(TempCleanupLogName + $" Failed to delete file {file.FullName}: {ex.Message}");
 						}
 					}
 
@@ -253,7 +253,7 @@ namespace SecureServerBackup.Services
 						catch (Exception ex) when (!(ex is OutOfMemoryException))
 						{
 							// Log but continue with other directories
-							Debug.WriteLine($"[TempCleanup] Failed to delete directory {dir.FullName}: {ex.Message}");
+							Debug.WriteLine(TempCleanupLogName + $" Failed to delete directory {dir.FullName}: {ex.Message}");
 						}
 					}
 
