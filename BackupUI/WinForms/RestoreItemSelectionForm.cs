@@ -129,6 +129,7 @@ namespace SecureServerBackup.WinForms
 			pbLoading.MarqueeAnimationSpeed = 30;
 			txtLoadingStatus!.Text = "Loading backup contents…";
 			nextButton!.Enabled = false;
+			backButton!.Enabled = false;
 			selectAllButton!.Enabled = false;
 			unselectAllButton!.Enabled = false;
 
@@ -192,6 +193,7 @@ namespace SecureServerBackup.WinForms
 			pnlLoading.Visible = false;
 			this.TopMost = false;  // Return to normal z-order
 			nextButton!.Enabled = itemsDataGridView!.Rows.Count > 0;
+			backButton!.Enabled = true;  // Always enable Back button after loading
 			selectAllButton!.Enabled = itemsDataGridView.Rows.Count > 0;
 			unselectAllButton!.Enabled = itemsDataGridView.Rows.Count > 0;
 
