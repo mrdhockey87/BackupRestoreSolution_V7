@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.57";
+        private static readonly string version_fallback_number = "7.4.13.58";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,10 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.13.58 Added Back button to Restore Selected Items form for navigation to previous restore point
+ *                    selection. Users can now click Back when viewing items to change their selected restore point
+ *                    without cancelling entire restore workflow. Back button is disabled during item loading to
+ *                    prevent action while archive contents are being fetched. mdail 12/4/2026
  *  Version 7.4.13.57 Fixed duplicate restore points in incremental backups. Root cause: ExecuteBackupJobWithProgress
  *                    iterated through all SourcePaths and backed each to the same .SSB file. For disk backups with
  *                    both physical disk paths (\\.\\ PHYSICALDRIVE5) and drive letters (W:\\), the same disk was
