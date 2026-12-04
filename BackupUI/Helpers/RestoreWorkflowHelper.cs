@@ -498,7 +498,24 @@ namespace SecureServerBackup.Helpers
 				return Array.Empty<RestorePointArchiveImage>();
 			}
 
-			return ArchiveImageCache.GetOrAdd(backupPath, _ => LoadRestorePointArchiveImages(backupPath));
+			// Include file modification time in cache key to detect when backup file changes
+			// This ensures cache is invalidated when incremental backups are added to the file
+			string cacheKey = backupPath;
+			try
+			{
+				if (File.Exists(backupPath))
+				{
+					var fileInfo = new FileInfo(backupPath);
+					cacheKey = $"{backupPath}|{fileInfo.LastWriteTimeUtc.Ticks}";
+				}
+			}
+			catch
+			{
+				// If we can't get file info, use just the path as key
+				// This is acceptable; worst case we reload from disk
+			}
+
+			return ArchiveImageCache.GetOrAdd(cacheKey, _ => LoadRestorePointArchiveImages(backupPath));
 		}
 
 		private static IReadOnlyList<RestorePointArchiveImage> LoadRestorePointArchiveImages(string backupPath)

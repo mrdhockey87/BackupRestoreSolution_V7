@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.52";
+        private static readonly string version_fallback_number = "7.4.13.57";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,39 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.13.57 Fixed duplicate restore points in incremental backups. Root cause: ExecuteBackupJobWithProgress
+ *                    iterated through all SourcePaths and backed each to the same .SSB file. For disk backups with
+ *                    both physical disk paths (\\.\\ PHYSICALDRIVE5) and drive letters (W:\\), the same disk was
+ *                    backed up twice, creating duplicate images with identical timestamps. Solution: Deduplicate
+ *                    disk paths by tracking disk numbers; for disk backups, only process each unique disk once.
+ *                    File/folder backups process all unique paths as before. mdail 12/5/2026
+ *  Version 7.4.13.56 Fixed duplicate restore points appearing in incremental backups. Root cause: archive
+ *                    image cache used only file path as key, returning stale images when backup file was
+ *                    modified by incremental backup operations. Solution: Cache key now includes file's
+ *                    LastWriteTimeUtc.Ticks, automatically invalidating cache when backup file changes.
+ *                    This ensures GetRestorePointsForBackup always reads current images from disk after
+ *                    incremental backups complete, eliminating duplicate restore points with identical
+ *                    timestamps. mdail 12/5/2026
+ *  Version 7.4.13.55 Fixed several messages to the log & debug that did not use the SSB when
+ *                    they should have. mdail 12/4/2026
+ *  Version 7.4.13.54 Fixed backup list refresh showing empty lists when clicking Refresh during active
+ *                    backup operations. Root cause: file lock conflicts during enumeration of .ssb files.
+ *                    Solution: Added exception handling at three levels: (1) Directory enumeration now
+ *                    gracefully skips inaccessible directories, (2) Individual locked files skipped while
+ *                    processing accessible ones, (3) Timestamp fallback chain (file → directory → current
+ *                    time) prevents exceptions. Added public RefreshAvailableBackups() to MountBackupTabForm
+ *                    and auto-refresh all tabs via LoadBackupJobs() on backup completion. Mount tab no
+ *                    longer remains empty after backup; all tabs now sync automatically. mdail 12/4/2026
+ *  Version 7.4.13.53 Refactored temp cleanup coordination to be service-driven with better orphaned
+ *                    directory handling. BackupCleanupService now: (1) Tracks active directories from
+ *                    BackupProgressTracker, (2) Uses TempDirectoryTracker.ScanForCleanupCandidates()
+ *                    to discover orphaned directories on disk, (3) Filters by age via
+ *                    GetCleanupCandidatesOlderThan(), (4) Calls new TempCleaner.cpp API
+ *                    TC_CleanupDirectoriesList() with discovered directory list. TempCleaner.cpp
+ *                    enhanced with: RunCleanupWithList() to accept directory list from service,
+ *                    improved DeleteTree() now removes empty subdirectories after contents deleted
+ *                    (fixes issue where empty dirs prevented parent deletion), new TC_CleanupDirectoriesList()
+ *                    P/Invoke export. All 232 tests passing. mdail 12/4/2026
  *  Version 7.4.13.52 Fixed Newtonsoft.Json dependency resolution error in test infrastructure. Added
  *                    explicit PackageReference for Newtonsoft.Json 13.0.3 to BackupService.Tests and
  *                    BackupUI.Tests projects. Root cause: Microsoft.NET.Test.Sdk v18.10.0 has transitive

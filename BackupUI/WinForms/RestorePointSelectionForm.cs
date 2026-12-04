@@ -66,24 +66,24 @@ namespace SecureServerBackup.WinForms
 					restorePointsListBox.SelectedIndex = 0;
 				}
 
-						restorePointsListBox.EndUpdate();
+				restorePointsListBox.EndUpdate();
 
-						helpLabel!.Text = _restorePoints.Count == 0
-							? "No restore points were found for the selected backup."
-							: "Select the restore point you want to open, then click Next.";
-						nextButton!.Enabled = _restorePoints.Count > 0;
+				helpLabel!.Text = _restorePoints.Count == 0
+					? "No restore points were found for the selected backup."
+					: "Select the restore point you want to open, then click Next.";
+				nextButton!.Enabled = _restorePoints.Count > 0;
 
-						// Hide loading panel
-						pnlLoading!.Visible = false;
-					}
-					catch (Exception ex)
-					{
-						pnlLoading!.Visible = false;
-						MessageBox.Show(this, $"Error loading restore points: {ex.Message}", "Load Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-						DialogResult = DialogResult.Cancel;
-						Close();
-					}
-				}
+				// Hide loading panel
+				pnlLoading!.Visible = false;
+			}
+			catch (Exception ex)
+			{
+				pnlLoading!.Visible = false;
+				MessageBox.Show(this, $"Error loading restore points: {ex.Message}", "Load Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+				DialogResult = DialogResult.Cancel;
+				Close();
+			}
+		}
 
 		public AvailableBackupInfo Backup { get; }
 

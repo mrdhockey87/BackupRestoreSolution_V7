@@ -601,7 +601,7 @@ extern "C" {
             );
 
             if (!hWim || hWim == INVALID_HANDLE_VALUE) {
-                SetLastErrorMessage(L"Failed to open WIM file");
+                SetLastErrorMessage(L"Failed to open SSB file");
                 return -2;
             }
 
@@ -611,7 +611,7 @@ extern "C" {
 
             if (!WIMGetAttributes(hWim, &wimInfo, sizeof(WIM_INFO))) {
                 WIMCloseHandle(hWim);
-                SetLastErrorMessage(L"Failed to get WIM attributes");
+                SetLastErrorMessage(L"Failed to get SSB attributes");
                 return -3;
             }
 
@@ -621,7 +621,7 @@ extern "C" {
             return 0;
         }
         catch (...) {
-            SetLastErrorMessage(L"Exception in GetWimImageCount");
+            SetLastErrorMessage(L"Exception in GetSSBImageCount");
             return -99;
         }
     }
@@ -652,7 +652,7 @@ extern "C" {
             );
 
             if (!hWim || hWim == INVALID_HANDLE_VALUE) {
-                SetLastErrorMessage(L"Failed to open WIM file");
+                SetLastErrorMessage(L"Failed to open SSB file");
                 return -2;
             }
 
@@ -660,7 +660,7 @@ extern "C" {
             HANDLE hImage = WIMLoadImage(hWim, imageIndex);
             if (!hImage || hImage == INVALID_HANDLE_VALUE) {
                 WIMCloseHandle(hWim);
-                SetLastErrorMessage(L"Failed to load image from WIM");
+                SetLastErrorMessage(L"Failed to load image from SSB");
                 return -3;
             }
 
@@ -712,7 +712,7 @@ extern "C" {
             return 0;
         }
         catch (...) {
-            SetLastErrorMessage(L"Exception in GetWimImageInfo");
+            SetLastErrorMessage(L"Exception in GetSSBImageInfo");
             return -99;
         }
     }
@@ -758,7 +758,7 @@ extern "C" {
             );
 
             if (!hWim || hWim == INVALID_HANDLE_VALUE) {
-                SetLastErrorMessage(L"Failed to open WIM file");
+                SetLastErrorMessage(L"Failed to open SSB file");
                 return -3;
             }
 
@@ -776,7 +776,7 @@ extern "C" {
             HANDLE hImage = WIMLoadImage(hWim, imageIndex);
             if (!hImage || hImage == INVALID_HANDLE_VALUE) {
                 WIMCloseHandle(hWim);
-                SetLastErrorMessage(L"Failed to load image from WIM");
+                SetLastErrorMessage(L"Failed to load image from SSB");
                 return -4;
             }
 
@@ -805,7 +805,7 @@ extern "C" {
             if (!applyResult) {
                 WIMCloseHandle(hImage);
                 WIMCloseHandle(hWim);
-                SetLastErrorMessage(L"Failed to apply WIM image to volume");
+                SetLastErrorMessage(L"Failed to apply SSB image to volume");
                 return -5;
             }
 
@@ -868,7 +868,7 @@ extern "C" {
             );
 
             if (!hWim || hWim == INVALID_HANDLE_VALUE) {
-                SetLastErrorMessage(L"Failed to open WIM file");
+                SetLastErrorMessage(L"Failed to open SSB file");
                 return -2;
             }
 
@@ -878,7 +878,7 @@ extern "C" {
 
             if (!WIMGetAttributes(hWim, &wimInfo, sizeof(WIM_INFO))) {
                 WIMCloseHandle(hWim);
-                SetLastErrorMessage(L"Failed to get WIM attributes");
+                SetLastErrorMessage(L"Failed to get SSB attributes");
                 return -3;
             }
 

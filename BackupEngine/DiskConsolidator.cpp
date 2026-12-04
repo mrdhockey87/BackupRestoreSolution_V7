@@ -591,7 +591,7 @@ HVE_RESULT DiskConsolidator::CaptureToWim(
     if (hWim == INVALID_HANDLE_VALUE)
     {
         wchar_t msg[256];
-        swprintf_s(msg, L"WIMCreateFile failed: 0x%s", GetLastError().c_str());
+        swprintf_s(msg, L"SSBCreateFile failed: 0x%s", GetLastError().c_str());
         SetError(msg);
         return HVE_ERR_WIM_OPEN;
     }
@@ -609,7 +609,7 @@ HVE_RESULT DiskConsolidator::CaptureToWim(
     if (hImage == INVALID_HANDLE_VALUE)
     {
         wchar_t msg[256];
-        swprintf_s(msg, L"WIMCaptureImage failed: 0x%s", GetLastError().c_str());
+        swprintf_s(msg, L"SSBCaptureImage failed: 0x%s", GetLastError().c_str());
         SetError(msg);
         return HVE_ERR_WIM_APPLY;
     }
@@ -635,7 +635,7 @@ HVE_RESULT DiskConsolidator::CaptureToWim(
     if (hWim == INVALID_HANDLE_VALUE)
     {
         wchar_t msg[256];
-        swprintf_s(msg, L"WIMCreateFile failed: 0x%08X", GetLastError());
+        swprintf_s(msg, L"SSBCreateFile failed: 0x%08X", GetLastError());
         SetError(msg);
         return HVE_ERR_WIM_OPEN;
     }
@@ -676,7 +676,7 @@ HVE_RESULT DiskConsolidator::ApplyFromWim(
 
     if (hWim == INVALID_HANDLE_VALUE)
     {
-        SetError(L"ApplyFromWim: WIMCreateFile failed");
+        SetError(L"ApplyFromWim: SSBCreateFile failed");
         return HVE_ERR_WIM_OPEN;
     }
 
@@ -687,7 +687,7 @@ HVE_RESULT DiskConsolidator::ApplyFromWim(
     if (hImage == INVALID_HANDLE_VALUE)
     {
         WIMCloseHandle(hWim);
-        SetError(L"ApplyFromWim: WIMLoadImage failed");
+        SetError(L"ApplyFromWim: SSBLoadImage failed");
         return HVE_ERR_WIM_OPEN;
     }
 
@@ -700,7 +700,7 @@ HVE_RESULT DiskConsolidator::ApplyFromWim(
     if (!ok)
     {
         wchar_t msg[256];
-        swprintf_s(msg, L"WIMApplyImage failed: 0x%s", GetLastError().c_str());
+        swprintf_s(msg, L"SSBApplyImage failed: 0x%s", GetLastError().c_str());
         SetError(msg);
         return HVE_ERR_WIM_APPLY;
     }
@@ -724,7 +724,7 @@ DWORD WINAPI DiskConsolidator::WimProgressCallback(
     {
         // wParam = percentage complete
         wchar_t msg[64];
-        swprintf_s(msg, L"WIM operation: %u%%", (UINT)wParam);
+        swprintf_s(msg, L"SSB operation: %u%%", (UINT)wParam);
         self->ReportProgress((int)wParam, msg);
     }
 

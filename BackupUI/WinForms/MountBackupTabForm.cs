@@ -373,22 +373,48 @@ namespace SecureServerBackup.WinForms
 
 					if (System.IO.Directory.Exists(destPath))
 					{
-						// Find .ssb (WIM backup) files
-						var ssbFiles = System.IO.Directory.GetFiles(destPath, "*.ssb", System.IO.SearchOption.AllDirectories);
-
-						foreach (var ssb in ssbFiles)
+						try
 						{
-							var fileInfo = new System.IO.FileInfo(ssb);
+							// Find .ssb (WIM backup) files, handling lock conflicts during active backups
+							var ssbFiles = System.IO.Directory.GetFiles(destPath, "*.ssb", System.IO.SearchOption.AllDirectories);
 
-							backups.Add(new AvailableBackupInfo
+							foreach (var ssb in ssbFiles)
 							{
-								BackupName = job.Name,
-								BackupType = job.Type.ToString(),
-								BackupDate = fileInfo.LastWriteTime,
-								BackupPath = ssb,
-								IsEncrypted = BackupEncryptionService.IsEncryptedBackupFile(ssb),
-								ProtectedEncryptionPassword = job.ProtectedEncryptionPassword
-							});
+								try
+								{
+									var fileInfo = new System.IO.FileInfo(ssb);
+
+									backups.Add(new AvailableBackupInfo
+									{
+										BackupName = job.Name,
+										BackupType = job.Type.ToString(),
+										BackupDate = fileInfo.LastWriteTime,
+										BackupPath = ssb,
+										IsEncrypted = BackupEncryptionService.IsEncryptedBackupFile(ssb),
+										ProtectedEncryptionPassword = job.ProtectedEncryptionPassword
+									});
+								}
+								catch (System.IO.IOException)
+								{
+									// Skip this backup file (likely locked by active backup operation)
+									continue;
+								}
+								catch (System.UnauthorizedAccessException)
+								{
+									// Skip this backup file (access denied)
+									continue;
+								}
+							}
+						}
+						catch (System.IO.IOException)
+						{
+							// File enumeration failed for this directory; skip and continue with next job
+							continue;
+						}
+						catch (System.UnauthorizedAccessException)
+						{
+							// No access to this directory; skip and continue with next job
+							continue;
 						}
 					}
 				}
@@ -401,6 +427,22 @@ namespace SecureServerBackup.WinForms
 			catch (Exception ex)
 			{
 				System.Diagnostics.Debug.WriteLine($"Error loading available backups: {ex.Message}");
+			}
+		}
+
+		/// <summary>
+		/// Public method to refresh the available backups list from outside the form.
+		/// Used when backup completes to sync Mount tab with other tabs.
+		/// </summary>
+		public void RefreshAvailableBackups()
+		{
+			try
+			{
+				LoadAvailableBackups();
+			}
+			catch (Exception ex)
+			{
+				System.Diagnostics.Debug.WriteLine($"Error refreshing available backups: {ex.Message}");
 			}
 		}
 

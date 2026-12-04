@@ -148,10 +148,9 @@ namespace SecureServerBackupCommon
 		{
 			lock (SyncLock)
 			{
-				return ActiveDirectories.Values
+				return [.. ActiveDirectories.Values
 					.Where(d => d.SessionId == sessionId && d.Status == TempDirectoryStatus.Active)
-					.Select(d => d.Path)
-					.ToList();
+					.Select(d => d.Path)];
 			}
 		}
 
@@ -162,9 +161,7 @@ namespace SecureServerBackupCommon
 		{
 			lock (SyncLock)
 			{
-				return ActiveDirectories.Values
-					.Where(d => d.Status == TempDirectoryStatus.Active)
-					.ToList();
+				return [.. ActiveDirectories.Values.Where(d => d.Status == TempDirectoryStatus.Active)];
 			}
 		}
 
@@ -175,7 +172,7 @@ namespace SecureServerBackupCommon
 		{
 			lock (SyncLock)
 			{
-				return ActiveDirectories.Values.ToList();
+				return [.. ActiveDirectories.Values];
 			}
 		}
 
@@ -254,7 +251,7 @@ namespace SecureServerBackupCommon
 		public static IReadOnlyList<CleanupCandidate> GetCleanupCandidatesOlderThan(TimeSpan minimumAge)
 		{
 			var allCandidates = ScanForCleanupCandidates();
-			return allCandidates.Where(c => c.Age >= minimumAge).ToList();
+			return [.. allCandidates.Where(c => c.Age >= minimumAge)];
 		}
 
 		/// <summary>

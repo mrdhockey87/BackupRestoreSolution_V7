@@ -250,7 +250,7 @@ namespace BackupEngine {
                 }
 
                 swprintf_s(errorMsg, errorMsgSize, L"%s", detailedError.c_str());
-                OutputDebugStringW((L"[WimMount ERROR] " + detailedError).c_str());
+                OutputDebugStringW((L"[SSBMount ERROR] " + detailedError).c_str());
 
                 // Unregister callback on failure
                 if (callback) {
@@ -385,7 +385,7 @@ namespace BackupEngine {
                     err, err);
                 OutputDebugStringW((L"[SSBMount] Unmount error: " + std::to_wstring(err) + L" (0x" + std::to_wstring(err) + L")").c_str());
                 OutputDebugStringW((L"[SSBMount] Mount path: " + std::wstring(mountPath)).c_str());
-                OutputDebugStringW((L"[SSBMount] WIM path: " + info.wimPath).c_str());
+                OutputDebugStringW((L"[SSBMount] SSB path: " + info.wimPath).c_str());
                 LeaveCriticalSection(&cs);
                 return false;
             }

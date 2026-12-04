@@ -65,6 +65,7 @@ namespace {
     }
 
     // Empties a directory recursively. Does not descend into junctions or symlinks.
+    // After all contents are removed, tries to remove the directory itself.
     void DeleteTree(const fs::path& dir)
     {
         try {
@@ -77,17 +78,21 @@ namespace {
                 std::error_code stEc;
                 fs::file_status st = it->symlink_status(stEc);
                 if (!stEc && fs::is_directory(st) && !IsReparsePoint(child))
-                    DeleteTree(child);
+                    DeleteTree(child);                        // Recursively delete subdirectories first
 
                 std::error_code rmEc;
-                RemoveEntry(child, rmEc);
+                RemoveEntry(child, rmEc);                     // Then remove the item
             }
+
+            // After all contents removed, try to remove the now-empty directory
+            std::error_code dirEc;
+            RemoveEntry(dir, dirEc);
         }
         catch (...) {
             std::wstring msg = std::wstring(TempCleanupLogName) + L" DeleteTree: Exception occurred while deleting " + dir.wstring();
             OutputDebugStringW(msg.c_str());
         }
-        
+
     }
 
     // Deletes one top-level target: a folder with its contents, or a link to one.
@@ -184,6 +189,62 @@ namespace {
         }
     }
 
+    // Extended cleanup that accepts a list of paths from the service.
+    // The service calls this with discovered orphaned directories that should be cleaned.
+    void RunCleanupWithList(const wchar_t** paths, size_t pathCount, int minAgeMinutes)
+    {
+        try {
+            if (pathCount == 0 || !paths) return;
+
+            std::vector<fs::path> items;
+            auto cutoff = fs::file_time_type::clock::now() - std::chrono::minutes(minAgeMinutes);
+
+            for (size_t i = 0; i < pathCount; ++i) {
+                if (!paths[i]) continue;
+
+                fs::path target(paths[i]);
+                std::error_code ec;
+                fs::file_status st = fs::symlink_status(target, ec);
+                if (ec || !fs::exists(st))
+                    continue;                                  // doesn't exist
+
+                // Only accept directories or links. Files are left alone.
+                if (!fs::is_directory(st) && !IsReparsePoint(target))
+                    continue;
+
+                fs::file_time_type t = fs::last_write_time(target, ec);
+                if (ec || t > cutoff)
+                    continue;                                  // unreadable or too recent
+
+                items.push_back(target);
+            }
+
+            if (items.empty()) return;
+
+            unsigned hc = std::thread::hardware_concurrency();
+            if (hc == 0) hc = 4;
+            size_t workers = std::min<size_t>(hc * 2, items.size());
+
+            std::atomic<size_t> next{ 0 };
+            std::vector<std::thread> pool;
+            pool.reserve(workers);
+            for (size_t i = 0; i < workers; ++i) {
+                pool.emplace_back([&]() {
+                    for (;;) {
+                        size_t idx = next.fetch_add(1);
+                        if (idx >= items.size()) break;
+                        DeleteEntry(items[idx]);
+                    }
+                    });
+            }
+            for (auto& t : pool) t.join();
+        }
+        catch (...) {
+            std::wstring msg = std::wstring(TempCleanupLogName) + L" RunCleanupWithList: Exception occurred during cleanup.";
+            OutputDebugStringW(msg.c_str());
+        }
+    }
+
     // Starts this same DLL in a new rundll32 process that runs TC_RunCleanupEntry.
     bool LaunchHelper()
     {
@@ -239,3 +300,29 @@ void CALLBACK TC_RunCleanupEntry(HWND, HINSTANCE, LPSTR, int)
 
 BACKUPENGINE_API  void TC_OnStartup() { LaunchHelper(); }
 BACKUPENGINE_API  void TC_OnShutdown() { LaunchHelper(); }
+
+// API for the service to perform cleanup with a list of discovered orphaned directories.
+// Called by BackupCleanupService with directories found during scanning.
+// @param paths: Array of wide-char directory paths to clean
+// @param pathCount: Number of paths in the array
+// @param minAgeMinutes: Minimum age (in minutes) for directories to be eligible for cleanup (typically 10)
+BACKUPENGINE_API void TC_CleanupDirectoriesList(const wchar_t** paths, size_t pathCount, int minAgeMinutes)
+{
+    if (!paths || pathCount == 0) return;
+
+    try {
+        HANDLE m = CreateMutexW(nullptr, FALSE, kMutexName);
+        if (!m) return;
+
+        DWORD r = WaitForSingleObject(m, 0);
+        if (r == WAIT_OBJECT_0 || r == WAIT_ABANDONED) {
+            RunCleanupWithList(paths, pathCount, minAgeMinutes);
+            ReleaseMutex(m);
+        }
+        CloseHandle(m);
+    }
+    catch (...) {
+        std::wstring msg = std::wstring(TempCleanupLogName) + L" TC_CleanupDirectoriesList: Exception occurred.";
+        OutputDebugStringW(msg.c_str());
+    }
+}

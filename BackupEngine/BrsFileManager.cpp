@@ -22,14 +22,14 @@ namespace BackupEngine {
         try {
             // Validate WIM file first
             if (!IsValidWim(wimPath)) {
-                swprintf_s(errorMsg, errorMsgSize, L"Invalid WIM file");
+                swprintf_s(errorMsg, errorMsgSize, L"Invalid SSB file");
                 return false;
             }
 
             // Get WIM size
             WIN32_FILE_ATTRIBUTE_DATA fileInfo;
             if (!GetFileAttributesExW(wimPath, GetFileExInfoStandard, &fileInfo)) {
-                swprintf_s(errorMsg, errorMsgSize, L"Cannot get WIM file info: %d", GetLastError());
+                swprintf_s(errorMsg, errorMsgSize, L"Cannot get SSB file info: %d", GetLastError());
                 return false;
             }
 
@@ -84,7 +84,7 @@ namespace BackupEngine {
             std::ofstream brsFile(brsPath, std::ios::binary);
             if (!brsFile) {
                 if (compress) DeleteFileW(dataFile.c_str());
-                swprintf_s(errorMsg, errorMsgSize, L"Cannot create BRS file");
+                swprintf_s(errorMsg, errorMsgSize, L"Cannot create SSB file");
                 return false;
             }
 
@@ -126,7 +126,7 @@ namespace BackupEngine {
             return true;
         }
         catch (...) {
-            swprintf_s(errorMsg, errorMsgSize, L"Exception creating BRS file");
+            swprintf_s(errorMsg, errorMsgSize, L"Exception creating SSB file");
             return false;
         }
     }
@@ -142,14 +142,14 @@ namespace BackupEngine {
             // Read header
             BrsHeader header;
             if (!ReadBrsHeader(brsPath, &header)) {
-                swprintf_s(errorMsg, errorMsgSize, L"Invalid BRS file header");
+                swprintf_s(errorMsg, errorMsgSize, L"Invalid SSB file header");
                 return false;
             }
 
-            // Open BRS file
+            // Open SSB file
             std::ifstream brsFile(brsPath, std::ios::binary);
             if (!brsFile) {
-                swprintf_s(errorMsg, errorMsgSize, L"Cannot open BRS file");
+                swprintf_s(errorMsg, errorMsgSize, L"Cannot open SSB file");
                 return false;
             }
 
@@ -161,7 +161,7 @@ namespace BackupEngine {
                 // No compression - direct copy
                 std::ofstream wimFile(wimPath, std::ios::binary);
                 if (!wimFile) {
-                    swprintf_s(errorMsg, errorMsgSize, L"Cannot create WIM file");
+                    swprintf_s(errorMsg, errorMsgSize, L"Cannot create SSB file");
                     return false;
                 }
 
@@ -220,7 +220,7 @@ namespace BackupEngine {
             return true;
         }
         catch (...) {
-            swprintf_s(errorMsg, errorMsgSize, L"Exception extracting WIM from BRS");
+            swprintf_s(errorMsg, errorMsgSize, L"Exception extracting SSB from SSB");
             return false;
         }
     }
@@ -286,7 +286,7 @@ namespace BackupEngine {
                 
                 return true;
             }
-            swprintf_s(errorMsg, errorMsgSize, L"Invalid .wim file format");
+            swprintf_s(errorMsg, errorMsgSize, L"Invalid .ssb or .wim file format");
             return false;
         }
 

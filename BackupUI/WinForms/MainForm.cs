@@ -55,7 +55,7 @@ namespace SecureServerBackup.WinForms
 			backupJobsPanel.Controls.Clear();
 			backupJobsPanel.Controls.Add(actionPanel);
 			actionPanel.Width = backupJobsPanel.Width;
-			
+
 			backupJobsPanel.BackColor = WinFormsThemeManager.CardBorderColor;
 
 			foreach (BackupJob job in jobs.OrderBy(job => job.Name))
@@ -71,6 +71,15 @@ namespace SecureServerBackup.WinForms
 
 			backupJobsPanel.ResumeLayout();
 			ResizeBackupJobCards();
+
+			// Refresh restore/verify/mount lists when backup status changes
+			// This ensures all tabs stay in sync when backups complete
+			LoadRestoreBackups();
+			LoadVerifyBackups();
+			if (mountBackupTabView != null && !mountBackupTabView.IsDisposed)
+			{
+				mountBackupTabView.RefreshAvailableBackups();
+			}
 		}
 
 		private Control CreateBackupJobCard(BackupJob job)
@@ -773,10 +782,40 @@ namespace SecureServerBackup.WinForms
 					continue;
 				}
 
-				System.Collections.Generic.IEnumerable<string> backupEntries = Directory.EnumerateFileSystemEntries(job.DestinationPath, "*.ssb", SearchOption.AllDirectories);
+				// Get backup entries, handling file lock conflicts gracefully during active backups
+				string[] backupEntries = [];
+				try
+				{
+					backupEntries = Directory.EnumerateFileSystemEntries(job.DestinationPath, "*.ssb", SearchOption.AllDirectories)
+						.ToArray();  // Eagerly evaluate to catch enumeration errors early
+				}
+				catch (UnauthorizedAccessException)
+				{
+					// Directory enumeration failed (access denied); skip this job's backups
+					continue;
+				}
+				catch (IOException)
+				{
+					// Network path or temporary access issue; skip this job's backups
+					continue;
+				}
+
 				foreach (string backupPath in GroupRestoreBackupEntries(job, backupEntries))
 				{
-					backups.Add(CreateAvailableBackupInfo(job, backupPath));
+					try
+					{
+						backups.Add(CreateAvailableBackupInfo(job, backupPath));
+					}
+					catch (UnauthorizedAccessException)
+					{
+						// Skip this backup file (likely locked by active backup operation)
+						continue;
+					}
+					catch (IOException)
+					{
+						// Skip this backup file (file I/O error, possibly locked)
+						continue;
+					}
 				}
 			}
 
@@ -1653,9 +1692,32 @@ namespace SecureServerBackup.WinForms
 
 		private static DateTime GetRestoreBackupEntryTimestamp(string backupPath)
 		{
-			return File.Exists(backupPath)
-				? new FileInfo(backupPath).LastWriteTime
-				: Directory.GetLastWriteTime(backupPath);
+			try
+			{
+				if (File.Exists(backupPath))
+				{
+					return new FileInfo(backupPath).LastWriteTime;
+				}
+			}
+			catch (IOException)
+			{
+				// File locked during active backup; use directory timestamp instead
+			}
+			catch (UnauthorizedAccessException)
+			{
+				// No permission to read file; use directory timestamp
+			}
+
+			try
+			{
+				return Directory.GetLastWriteTime(backupPath);
+			}
+			catch
+			{
+				// Fallback: Return current time if unable to get timestamp
+				// This preserves backup in list rather than failing entire refresh
+				return DateTime.Now;
+			}
 		}
 
 		private static string GetBackupTypeFromFilename(string filenameWithoutExt)

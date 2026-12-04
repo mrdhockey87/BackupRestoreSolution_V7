@@ -141,7 +141,7 @@ namespace {
 
             if (hWim && hWim != INVALID_HANDLE_VALUE) {
                 if (attempt > 1) {
-                    LogToJsonFile(L"Info", std::wstring(safeOperationName) + L": Opened existing WIM after retry " + std::to_wstring(attempt) + L".", L"");
+                    LogToJsonFile(L"Info", std::wstring(safeOperationName) + L": Opened existing SSB after retry " + std::to_wstring(attempt) + L".", L"");
                 }
 
                 return hWim;
@@ -152,7 +152,7 @@ namespace {
                 break;
             }
 
-            LogToJsonFile(L"Warning", std::wstring(safeOperationName) + L": Existing WIM is temporarily locked. Retrying open attempt " +
+            LogToJsonFile(L"Warning", std::wstring(safeOperationName) + L": Existing SSB is temporarily locked. Retrying open attempt " +
                 std::to_wstring(attempt) + L" of " + std::to_wstring(MaxAttempts) + L" for " + destFile + L".", L"");
             Sleep(RetryDelayMilliseconds);
         }
@@ -458,16 +458,16 @@ HANDLE CreateWimFile(const wchar_t* wimPath, bool compress, ProgressCallback cal
 
     // Delete existing file if present to avoid WIM_CREATE_ALWAYS locking issues
     if (GetFileAttributesW(wimPath) != INVALID_FILE_ATTRIBUTES) {
-        OutputDebugStringW(L"[CreateWimFile] Deleting existing WIM file...");
+        OutputDebugStringW(L"[CreateSSBFile] Deleting existing SSB file...");
         if (!DeleteFileW(wimPath)) {
             DWORD deleteError = GetLastError();
-            std::wstring errMsg = L"Failed to delete existing WIM file (Error " + std::to_wstring(deleteError) + L"): ";
+            std::wstring errMsg = L"Failed to delete existing SSB file (Error " + std::to_wstring(deleteError) + L"): ";
             errMsg += wimPath;
             SetLastErrorMessage(errMsg);
-            OutputDebugStringW((L"[CreateWimFile] ERROR: " + errMsg).c_str());
+            OutputDebugStringW((L"[CreateSSBFile] ERROR: " + errMsg).c_str());
             return INVALID_HANDLE_VALUE;
         }
-        OutputDebugStringW(L"[CreateWimFile] Existing file deleted successfully");
+        OutputDebugStringW(L"[CreateSSBFile] Existing file deleted successfully");
     }
 
     // Create WIM file
@@ -485,9 +485,9 @@ HANDLE CreateWimFile(const wchar_t* wimPath, bool compress, ProgressCallback cal
 
     if (!hWim || hWim == INVALID_HANDLE_VALUE) {
         DWORD wimError = GetLastError();
-        std::wstring errMsg = L"Failed to create WIM archive (WIM Error " + std::to_wstring(wimError) + L")";
+        std::wstring errMsg = L"Failed to create SSB archive (SSB Error " + std::to_wstring(wimError) + L")";
         SetLastErrorMessage(errMsg);
-        OutputDebugStringW((L"[CreateWimFile] ERROR: " + errMsg).c_str());
+        OutputDebugStringW((L"[CreateSSBFile] ERROR: " + errMsg).c_str());
         return INVALID_HANDLE_VALUE;
     }
 
@@ -561,7 +561,7 @@ static DWORD WINAPI FolderFilterCallback(DWORD msgId, WPARAM wParam, LPARAM lPar
             static int fileCount = 0;
             fileCount++;
             if (fileCount == 1) {
-                LogInfo(L"FolderFilterCallback: WIM_MSG_PROCESS - First file being processed");
+                LogInfo(L"FolderFilterCallback: SSB_MSG_PROCESS - First file being processed");
             }
 
             if (wParam && lParam) {
@@ -624,7 +624,7 @@ static DWORD WINAPI FolderFilterCallback(DWORD msgId, WPARAM wParam, LPARAM lPar
                 int percentage = (int)wParam;
                 // Log every 10% change
                 if (percentage / 10 != lastPercent / 10) {
-                    LogInfo(L"FolderFilterCallback: WIM_MSG_PROGRESS " + std::to_wstring(percentage) + L"%");
+                    LogInfo(L"FolderFilterCallback: SSB_MSG_PROGRESS " + std::to_wstring(percentage) + L"%");
                     lastPercent = percentage;
                 }
                 percentage = 30 + (percentage * 50 / 100);  // Scale to 30-80%
@@ -636,7 +636,7 @@ static DWORD WINAPI FolderFilterCallback(DWORD msgId, WPARAM wParam, LPARAM lPar
         case WIM_MSG_SETRANGE:
         {
             // Total number of files to capture
-            LogInfo(L"FolderFilterCallback: WIM_MSG_SETRANGE - Total files: " + std::to_wstring((DWORD)wParam));
+            LogInfo(L"FolderFilterCallback: SSB_MSG_SETRANGE - Total files: " + std::to_wstring((DWORD)wParam));
             if (context->userCallback) {
                 std::wstring message = L"Preparing to backup ";
                 message += std::to_wstring((DWORD)wParam);
@@ -742,7 +742,7 @@ static DWORD WINAPI BackupProgressCallback(DWORD msgId, WPARAM wParam, LPARAM lP
             // WIM_MSG_PROCESS - file being processed during capture
             // wParam = path to file (LPCWSTR)
             // lParam = pointer to BOOL - set to FALSE to exclude file
-            OutputDebugStringW(L"[BackupProgressCallback] WIM_MSG_PROCESS received!");
+            OutputDebugStringW(L"[BackupProgressCallback] SSBMSG_PROCESS received!");
 
             if (wParam && lParam) {
                 const wchar_t* filePath = (const wchar_t*)wParam;
@@ -815,11 +815,11 @@ static DWORD WINAPI BackupProgressCallback(DWORD msgId, WPARAM wParam, LPARAM lP
             const wchar_t* errorPath = reinterpret_cast<const wchar_t*>(wParam);
             DWORD errorCode = static_cast<DWORD>(lParam);
             std::wstring detail = FormatWimCallbackDetail(errorPath, errorCode);
-            OutputDebugStringW((L"[WIM ERROR] " + detail).c_str());
-            LogError(L"BackupProgressCallback: WIM error", detail);
+            OutputDebugStringW((L"[SSB ERROR] " + detail).c_str());
+            LogError(L"BackupProgressCallback: SSB error", detail);
 
             if (userCallback) {
-                std::wstring uiMessage = L"WIM error: " + FormatSystemErrorMessage(errorCode);
+                std::wstring uiMessage = L"SSB error: " + FormatSystemErrorMessage(errorCode);
                 userCallback(50, uiMessage.c_str());
             }
 
@@ -832,8 +832,8 @@ static DWORD WINAPI BackupProgressCallback(DWORD msgId, WPARAM wParam, LPARAM lP
             const wchar_t* warningPath = reinterpret_cast<const wchar_t*>(wParam);
             DWORD warningCode = static_cast<DWORD>(lParam);
             std::wstring detail = FormatWimCallbackDetail(warningPath, warningCode);
-            OutputDebugStringW((L"[WIM WARNING] " + detail).c_str());
-            LogWarning(L"BackupProgressCallback: WIM warning", detail);
+            OutputDebugStringW((L"[SSB WARNING] " + detail).c_str());
+            LogWarning(L"BackupProgressCallback: SSB warning", detail);
             return WIM_MSG_SUCCESS;
         }
 
@@ -842,8 +842,8 @@ static DWORD WINAPI BackupProgressCallback(DWORD msgId, WPARAM wParam, LPARAM lP
             const wchar_t* infoPath = reinterpret_cast<const wchar_t*>(wParam);
             DWORD infoCode = static_cast<DWORD>(lParam);
             std::wstring detail = FormatWimCallbackDetail(infoPath, infoCode);
-            OutputDebugStringW((L"[WIM INFO] " + detail).c_str());
-            LogInfo(L"BackupProgressCallback: WIM info", detail);
+            OutputDebugStringW((L"[SSB INFO] " + detail).c_str());
+            LogInfo(L"BackupProgressCallback: SSB info", detail);
             return WIM_MSG_SUCCESS;
         }
 
@@ -852,7 +852,7 @@ static DWORD WINAPI BackupProgressCallback(DWORD msgId, WPARAM wParam, LPARAM lP
             // WIM_MSG_RETRY - retrying operation after failure
             if (wParam) {
                 const wchar_t* filePath = (const wchar_t*)wParam;
-                std::wstring logMsg = L"[WIM RETRY] Retrying: ";
+                std::wstring logMsg = L"[SSB RETRY] Retrying: ";
                 logMsg += filePath;
                 OutputDebugStringW(logMsg.c_str());
             }
@@ -875,12 +875,12 @@ DWORD CountWimImages(HANDLE hWim) {
     // WIMGetImageCount returns the count directly (per Windows ADK wimgapi.h)
     DWORD count = WIMGetImageCount(hWim);
     if (count != 0) {
-        OutputDebugStringW((L"[CountWimImages] WIMGetImageCount returned: " + std::to_wstring(count)).c_str());
+        OutputDebugStringW((L"[CountSSBImages] SSBGetImageCount returned: " + std::to_wstring(count)).c_str());
         return count;
     } else {
         DWORD err = GetLastError();
         if (err != ERROR_SUCCESS) {
-            OutputDebugStringW((L"[CountWimImages] WIMGetImageCount returned 0, error: " + std::to_wstring(err)).c_str());
+            OutputDebugStringW((L"[CountSSBImages] SSBGetImageCount returned 0, error: " + std::to_wstring(err)).c_str());
         }
 
         // Fallback: manually iterate to count images (more reliable backup method)
@@ -894,7 +894,7 @@ DWORD CountWimImages(HANDLE hWim) {
                 break;
             }
         }
-        OutputDebugStringW((L"[CountWimImages] Fallback iteration count: " + std::to_wstring(count)).c_str());
+        OutputDebugStringW((L"[CountSSBImages] Fallback iteration count: " + std::to_wstring(count)).c_str());
         return count;
     }
 }
@@ -915,11 +915,11 @@ HANDLE CaptureToWimImage(HANDLE hWim, const wchar_t* sourcePath, const wchar_t* 
     // This is necessary because WIMCaptureImage returns NULL when callback skips files,
     // even though the capture succeeded for non-skipped files
     DWORD imageCountBefore = CountWimImages(hWim);
-    LogInfo(L"CaptureToWimImage: Image count BEFORE capture: " + std::to_wstring(imageCountBefore));
-    LogInfo(L"CaptureToWimImage: Source path: " + std::wstring(sourcePath));
-    LogInfo(L"CaptureToWimImage: Image name: " + std::wstring(imageName));
+    LogInfo(L"CaptureToSSBImage: Image count BEFORE capture: " + std::to_wstring(imageCountBefore));
+    LogInfo(L"CaptureToSSBImage: Source path: " + std::wstring(sourcePath));
+    LogInfo(L"CaptureToSSBImage: Image name: " + std::wstring(imageName));
     if (folderName) {
-        LogInfo(L"CaptureToWimImage: Folder filter: " + std::wstring(folderName));
+        LogInfo(L"CaptureToSSBImage: Folder filter: " + std::wstring(folderName));
     }
 
     HANDLE hImage = INVALID_HANDLE_VALUE;
@@ -938,16 +938,16 @@ HANDLE CaptureToWimImage(HANDLE hWim, const wchar_t* sourcePath, const wchar_t* 
             msg += folderName;
             callback(25, msg.c_str());
         }
-        LogInfo(L"CaptureToWimImage: Using folder filter for: " + std::wstring(folderName));
+        LogInfo(L"CaptureToSSBImage: Using folder filter for: " + std::wstring(folderName));
 
         // Register folder filter callback (cast to FARPROC per Windows ADK signature)
         WIMRegisterMessageCallback(hWim, reinterpret_cast<FARPROC>(FolderFilterCallback), &filterContext);
 
         // Capture - will only include files matching folder filter
-        LogInfo(L"CaptureToWimImage: Calling WIMCaptureImage with folder filter...");
+        LogInfo(L"CaptureToSSBImage: Calling WIMCaptureImage with folder filter...");
         hImage = WIMCaptureImage(hWim, sourcePath, 0);
         DWORD captureErr = GetLastError();
-        LogInfo(L"CaptureToWimImage: WIMCaptureImage returned, hImage=" + std::to_wstring(reinterpret_cast<uintptr_t>(hImage)) + 
+        LogInfo(L"CaptureToSSBImage: WIMCaptureImage returned, hImage=" + std::to_wstring(reinterpret_cast<uintptr_t>(hImage)) + 
                 L", GetLastError=" + std::to_wstring(captureErr));
 
         // Unregister callback (cast to FARPROC per Windows ADK signature)
@@ -966,14 +966,14 @@ HANDLE CaptureToWimImage(HANDLE hWim, const wchar_t* sourcePath, const wchar_t* 
         // Capture the volume/directory into WIM
         // Exclusions are handled via callback, not config file
         // NOTE: WIM_FLAG_VERIFY removed - caused ERROR_INVALID_PARAMETER and metadata failures
-        LogInfo(L"CaptureToWimImage: Calling WIMCaptureImage (no folder filter)...");
+        LogInfo(L"CaptureToSSBImage: Calling SSBCaptureImage (no folder filter)...");
         hImage = WIMCaptureImage(
             hWim, 
             sourcePath,
             0  // No flags - WIM_FLAG_VERIFY caused error -5 metadata failures
         );
         DWORD captureErr = GetLastError();
-        LogInfo(L"CaptureToWimImage: WIMCaptureImage returned, hImage=" + std::to_wstring(reinterpret_cast<uintptr_t>(hImage)) + 
+        LogInfo(L"CaptureToSSBImage: SSBCaptureImage returned, hImage=" + std::to_wstring(reinterpret_cast<uintptr_t>(hImage)) + 
                 L", GetLastError=" + std::to_wstring(captureErr));
 
         // Unregister callback after capture completes (cast to FARPROC per Windows ADK signature)
@@ -983,7 +983,7 @@ HANDLE CaptureToWimImage(HANDLE hWim, const wchar_t* sourcePath, const wchar_t* 
     }
 
     DWORD captureError = GetLastError();
-    OutputDebugStringW((L"[CaptureToWimImage] WIMCaptureImage returned, hImage=" + 
+    OutputDebugStringW((L"[CaptureToSSBImage] SSBCaptureImage returned, hImage=" + 
                        std::to_wstring(reinterpret_cast<uintptr_t>(hImage)) + 
                        L", GetLastError=" + std::to_wstring(captureError)).c_str());
 
@@ -991,8 +991,8 @@ HANDLE CaptureToWimImage(HANDLE hWim, const wchar_t* sourcePath, const wchar_t* 
     // (*pbInclude = FALSE), BUT the capture may have succeeded for all included files!
     // We detect success by checking if a new image was added to the WIM via WIMGetImageCount.
     if (!hImage || hImage == INVALID_HANDLE_VALUE) {
-        LogInfo(L"CaptureToWimImage: WIMCaptureImage returned NULL/INVALID, checking if capture actually succeeded...");
-        LogInfo(L"CaptureToWimImage: WIMCaptureImage error code was: " + std::to_wstring(captureError));
+        LogInfo(L"CaptureToSSBImage: SSBCaptureImage returned NULL/INVALID, checking if capture actually succeeded...");
+        LogInfo(L"CaptureToSSBImage: SSBCaptureImage error code was: " + std::to_wstring(captureError));
 
         // Give WIM API a moment to finalize internal state before checking image count
         // This ensures WIMGetImageCount returns accurate count after capture completion
@@ -1000,14 +1000,14 @@ HANDLE CaptureToWimImage(HANDLE hWim, const wchar_t* sourcePath, const wchar_t* 
 
         // Count images AFTER capture using proper WIM API
         DWORD imageCountAfter = CountWimImages(hWim);
-        LogInfo(L"CaptureToWimImage: Image count AFTER capture: " + std::to_wstring(imageCountAfter));
-        LogInfo(L"CaptureToWimImage: Image count BEFORE was: " + std::to_wstring(imageCountBefore));
+        LogInfo(L"CaptureToSSBImage: Image count AFTER capture: " + std::to_wstring(imageCountAfter));
+        LogInfo(L"CaptureToSSBImage: Image count BEFORE was: " + std::to_wstring(imageCountBefore));
 
         if (imageCountAfter > imageCountBefore) {
             // SUCCESS! A new image was added despite WIMCaptureImage returning NULL
             // This happens when the callback excluded files (*pbInclude = FALSE)
-            LogInfo(L"CaptureToWimImage: SUCCESS - New image detected! Capture completed with filtered files.");
-            LogInfo(L"CaptureToWimImage: Loading new image at index " + std::to_wstring(imageCountAfter));
+            LogInfo(L"CaptureToSSBImage: SUCCESS - New image detected! Capture completed with filtered files.");
+            LogInfo(L"CaptureToSSBImage: Loading new image at index " + std::to_wstring(imageCountAfter));
 
             // Set temporary path for WIM API (required for WIMLoadImage)
             wchar_t tempPath[MAX_PATH];
@@ -1020,58 +1020,58 @@ HANDLE CaptureToWimImage(HANDLE hWim, const wchar_t* sourcePath, const wchar_t* 
                 DWORD loadError = GetLastError();
                 // Even if we can't load the handle, the image WAS created - don't fail the backup
                 // The WIM file is still valid - return a special marker indicating success without handle
-                OutputDebugStringW((L"[CaptureToWimImage] WARNING: Could not load image handle (error " + 
+                OutputDebugStringW((L"[CaptureToSSBImage] WARNING: Could not load image handle (error " + 
                                    std::to_wstring(loadError) + L") but capture DID succeed - image count increased!").c_str());
 
                 // Verify one more time by re-counting
                 Sleep(50);
                 DWORD verifyCount = CountWimImages(hWim);
-                OutputDebugStringW((L"[CaptureToWimImage] Verification count: " + std::to_wstring(verifyCount)).c_str());
+                OutputDebugStringW((L"[CaptureToSSBImage] Verification count: " + std::to_wstring(verifyCount)).c_str());
 
                 if (verifyCount >= imageCountAfter) {
                     // Image exists, just can't get handle - this is OK for folder capture
                     // Return a special marker that caller should interpret as success
                     // Using (HANDLE)1 as marker for "capture succeeded but no handle needed"
-                    OutputDebugStringW(L"[CaptureToWimImage] Image verified via count - returning success marker");
+                    OutputDebugStringW(L"[CaptureToSSBImage] Image verified via count - returning success marker");
                     return (HANDLE)1;
                 }
 
                 // If verification failed, still try to return success since count increased
-                OutputDebugStringW(L"[CaptureToWimImage] Verification uncertain but count DID increase - returning success marker");
+                OutputDebugStringW(L"[CaptureToSSBImage] Verification uncertain but count DID increase - returning success marker");
                 return (HANDLE)1;
             }
 
-            OutputDebugStringW(L"[CaptureToWimImage] Successfully loaded new image handle!");
+            OutputDebugStringW(L"[CaptureToSSBImage] Successfully loaded new image handle!");
         } else {
             // SPECIAL CASE: Image count same but capture error was benign (e.g., all files filtered)
             // Check if this is ERROR_SUCCESS (0) or a known "success with warnings" code
             if (captureError == ERROR_SUCCESS || captureError == ERROR_NO_MORE_FILES) {
-                OutputDebugStringW(L"[CaptureToWimImage] Capture returned benign error code - checking if empty capture is OK");
+                OutputDebugStringW(L"[CaptureToSSBImage] Capture returned benign error code - checking if empty capture is OK");
 
                 // For folder captures with heavy filtering, an empty result might be valid
                 // Log final count for diagnostics
                 DWORD finalCount = CountWimImages(hWim);
-                OutputDebugStringW((L"[CaptureToWimImage] Final WIM ImageCount: " + std::to_wstring(finalCount)).c_str());
+                OutputDebugStringW((L"[CaptureToSSBImage] Final SSB ImageCount: " + std::to_wstring(finalCount)).c_str());
             }
 
             // No new image was added - this is a genuine failure
-            std::wstring errMsg = L"Failed to capture files to archive. WIM Error: " + std::to_wstring(captureError);
+            std::wstring errMsg = L"Failed to capture files to archive. SSB Error: " + std::to_wstring(captureError);
             errMsg += L". No new image was created (before=" + std::to_wstring(imageCountBefore) + 
                       L", after=" + std::to_wstring(imageCountAfter) + L").";
             SetLastErrorMessage(errMsg);
             LogError(errMsg);
-            LogError(L"CaptureToWimImage: Source path was: " + std::wstring(sourcePath));
+            LogError(L"CaptureToSSBImage: Source path was: " + std::wstring(sourcePath));
             return INVALID_HANDLE_VALUE;
         }
     }
 
-    LogInfo(L"CaptureToWimImage: Capture successful, setting metadata...");
+    LogInfo(L"CaptureToSSBImage: Capture successful, setting metadata...");
 
     std::wstring detailedFailureMessage;
 
     // Get the current image index (the newly captured image)
     DWORD imageIndex = CountWimImages(hWim);
-    LogInfo(L"CaptureToWimImage: New image index: " + std::to_wstring(imageIndex));
+    LogInfo(L"CaptureToSSBImage: New image index: " + std::to_wstring(imageIndex));
 
     std::wstring displayName = std::wstring(imageName) + L" - " + FormatCurrentImageTimestamp();
     std::wstring descriptionText = GetCurrentJobName();
@@ -1082,8 +1082,8 @@ HANDLE CaptureToWimImage(HANDLE hWim, const wchar_t* sourcePath, const wchar_t* 
     // Sanitize the image metadata to escape XML special characters
     std::wstring sanitizedName = SanitizeXmlName(displayName);
     std::wstring sanitizedDescription = SanitizeXmlName(descriptionText);
-    LogInfo(L"CaptureToWimImage: Setting metadata with sanitized name: " + sanitizedName);
-    LogInfo(L"CaptureToWimImage: Setting metadata description: " + sanitizedDescription);
+    LogInfo(L"CaptureToSSBImage: Setting metadata with sanitized name: " + sanitizedName);
+    LogInfo(L"CaptureToSSBImage: Setting metadata description: " + sanitizedDescription);
 
     // ==============================================================================
     // METADATA SETTING STRATEGY - SIMPLIFIED APPROACH
@@ -1101,7 +1101,7 @@ HANDLE CaptureToWimImage(HANDLE hWim, const wchar_t* sourcePath, const wchar_t* 
     }
 
     // STEP 2: Load the newly captured image to set its metadata
-    LogInfo(L"CaptureToWimImage: Loading image " + std::to_wstring(imageIndex) + L" to set metadata...");
+    LogInfo(L"CaptureToSSBImage: Loading image " + std::to_wstring(imageIndex) + L" to set metadata...");
     HANDLE hImageForMetadata = WIMLoadImage(hWim, imageIndex);
 
     if (hImageForMetadata && hImageForMetadata != INVALID_HANDLE_VALUE) {
@@ -1118,8 +1118,8 @@ HANDLE CaptureToWimImage(HANDLE hWim, const wchar_t* sourcePath, const wchar_t* 
             if (customMetadataXml && wcslen(customMetadataXml) > 0) {
                 imageXml = AppendImageXmlFragment(imageXml, customMetadataXml);
             }
-            LogInfo(L"CaptureToWimImage: Loaded existing image metadata XML (bytes=" + std::to_wstring(existingXmlSize) + L")");
-            LogInfo(L"CaptureToWimImage: Updated existing image XML for metadata write");
+            LogInfo(L"CaptureToSSBImage: Loaded existing image metadata XML (bytes=" + std::to_wstring(existingXmlSize) + L")");
+            LogInfo(L"CaptureToSSBImage: Updated existing image XML for metadata write");
             LocalFree(existingXmlInfo);
             existingXmlInfo = nullptr;
         } else {
@@ -1138,41 +1138,41 @@ HANDLE CaptureToWimImage(HANDLE hWim, const wchar_t* sourcePath, const wchar_t* 
                 imageXml += customMetadataXml;
             }
             imageXml += L"</IMAGE>";
-            LogWarning(L"CaptureToWimImage: Could not read existing image metadata XML, falling back to minimal XML",
-                       FormatDetailedErrorCode(L"WIMGetImageInformation before metadata update failed.", existingXmlError));
+            LogWarning(L"CaptureToSSBImage: Could not read existing image metadata XML, falling back to minimal XML",
+                       FormatDetailedErrorCode(L"SSBGetImageInformation before metadata update failed.", existingXmlError));
         }
 
         DWORD imageXmlSize = GetUnicodeXmlBufferSize(imageXml);
 
-        LogInfo(L"CaptureToWimImage: Setting metadata via loaded image handle...");
-        LogInfo(L"CaptureToWimImage: XML: " + TruncateForLog(imageXml));
+        LogInfo(L"CaptureToSSBImage: Setting metadata via loaded image handle...");
+        LogInfo(L"CaptureToSSBImage: XML: " + TruncateForLog(imageXml));
 
         if (WIMSetImageInformation(hImageForMetadata, const_cast<wchar_t*>(imageXml.c_str()), imageXmlSize)) {
-            LogInfo(L"CaptureToWimImage: SUCCESS - Metadata set successfully");
+            LogInfo(L"CaptureToSSBImage: SUCCESS - Metadata set successfully");
             metadataSetSuccessfully = true;
         } else {
             DWORD error = GetLastError();
-            LogError(L"CaptureToWimImage: FAILED to set metadata (Error " + std::to_wstring(error) + L")");
-            detailedFailureMessage = FormatDetailedErrorCode(L"CaptureToWimImage: WIMSetImageInformation failed.", error);
+            LogError(L"CaptureToSSBImage: FAILED to set metadata (Error " + std::to_wstring(error) + L")");
+            detailedFailureMessage = FormatDetailedErrorCode(L"CaptureToSSBImage: WISSBSetImageInformation failed.", error);
         }
 
         // STEP 4: VERIFY metadata was actually written
         if (metadataSetSuccessfully) {
-            LogInfo(L"CaptureToWimImage: Verifying metadata was set correctly...");
+            LogInfo(L"CaptureToSSBImage: Verifying metadata was set correctly...");
 
             wchar_t* verifiedXmlInfo = nullptr;
             DWORD xmlSize = 0;
 
             if (WIMGetImageInformation(hImageForMetadata, reinterpret_cast<LPVOID*>(&verifiedXmlInfo), &xmlSize) &&
                 verifiedXmlInfo != nullptr && xmlSize >= sizeof(wchar_t)) {
-                LogInfo(L"CaptureToWimImage: [VERIFICATION] SUCCESS - Metadata verified (XML size: " + 
+                LogInfo(L"CaptureToSSBImage: [VERIFICATION] SUCCESS - Metadata verified (XML size: " + 
                         std::to_wstring(xmlSize) + L" bytes)");
             } else {
                 DWORD error = GetLastError();
-                LogError(L"CaptureToWimImage: [VERIFICATION] FAILED - Metadata not readable (Error " + 
+                LogError(L"CaptureToSSBImage: [VERIFICATION] FAILED - Metadata not readable (Error " + 
                          std::to_wstring(error) + L")");
                 metadataSetSuccessfully = false;
-                detailedFailureMessage = FormatDetailedErrorCode(L"CaptureToWimImage: WIMGetImageInformation verification failed.", error);
+                detailedFailureMessage = FormatDetailedErrorCode(L"CaptureToSSBImage: SSBGetImageInformation verification failed.", error);
             }
 
             if (verifiedXmlInfo != nullptr) {
@@ -1184,19 +1184,19 @@ HANDLE CaptureToWimImage(HANDLE hWim, const wchar_t* sourcePath, const wchar_t* 
         WIMCloseHandle(hImageForMetadata);
     } else {
         DWORD error = GetLastError();
-        LogError(L"CaptureToWimImage: FAILED to load image " + std::to_wstring(imageIndex) + 
+        LogError(L"CaptureToSSBImage: FAILED to load image " + std::to_wstring(imageIndex) + 
                  L" for metadata setting (Error " + std::to_wstring(error) + L")");
         detailedFailureMessage = FormatDetailedErrorCode(
-            L"CaptureToWimImage: WIMLoadImage failed while preparing metadata for image index " + std::to_wstring(imageIndex) + L".",
+            L"CaptureToSSBImage: SSBLoadImage failed while preparing metadata for image index " + std::to_wstring(imageIndex) + L".",
             error);
 
         // If we can't load the image, the capture itself might have failed
         // Check if the image actually exists by counting
         DWORD verifyCount = CountWimImages(hWim);
         if (verifyCount >= imageIndex) {
-            LogWarning(L"CaptureToWimImage: Image exists but cannot be loaded - this may indicate WIM file corruption");
+            LogWarning(L"CaptureToSSBImage: Image exists but cannot be loaded - this may indicate SSB file corruption");
         } else {
-            LogError(L"CaptureToWimImage: Image does not exist - capture failed!");
+            LogError(L"CaptureToSSBImage: Image does not exist - capture failed!");
         }
     }
 
@@ -1211,18 +1211,18 @@ HANDLE CaptureToWimImage(HANDLE hWim, const wchar_t* sourcePath, const wchar_t* 
 
     // Final result - FAIL if metadata was not set successfully
     if (!metadataSetSuccessfully) {
-        LogError(L"CaptureToWimImage: CRITICAL - Metadata was NOT set successfully!");
-        LogError(L"CaptureToWimImage: This backup WILL fail verification!");
-        LogError(L"CaptureToWimImage: Returning INVALID_HANDLE_VALUE to signal failure");
+        LogError(L"CaptureToSSBImage: CRITICAL - Metadata was NOT set successfully!");
+        LogError(L"CaptureToSSBImage: This backup WILL fail verification!");
+        LogError(L"CaptureToSSBImage: Returning INVALID_HANDLE_VALUE to signal failure");
         std::wstring errMsg = detailedFailureMessage.empty()
-            ? L"CaptureToWimImage: Failed to set metadata for image '" + std::wstring(imageName) +
-              L"'. WIM file may be corrupted or inaccessible."
+            ? L"CaptureToSSBImage: Failed to set metadata for image '" + std::wstring(imageName) +
+              L"'. SSB file may be corrupted or inaccessible."
             : detailedFailureMessage + L" Image='" + std::wstring(imageName) + L"'.";
         SetLastErrorMessage(errMsg);
         return INVALID_HANDLE_VALUE;
     }
 
-    LogInfo(L"CaptureToWimImage: SUCCESS - Image captured with verified metadata");
+    LogInfo(L"CaptureToSSBImage: SUCCESS - Image captured with verified metadata");
 
     // Return success marker - caller will close WIM handle
     // (HANDLE)1 signals "capture succeeded, metadata verified, no handle needs closing"
@@ -1412,7 +1412,7 @@ extern "C" {
 
         try {
             if (callback) {
-                callback(0, L"Starting volume backup (WIM format)...");
+                callback(0, L"Starting volume backup (SSB format)...");
             }
             if (logCallback) logCallback(0, L"Starting volume backup", std::wstring(volumePath).c_str());
 
@@ -1466,7 +1466,7 @@ extern "C" {
 
             // Create WIM file
             if (callback) {
-                callback(22, L"Creating WIM backup archive...");
+                callback(22, L"Creating SSB backup archive...");
             }
 
             HANDLE hWim = CreateWimFile(destFile.c_str(), compress, callback);
@@ -1480,10 +1480,10 @@ extern "C" {
             wchar_t tempPath[MAX_PATH];
             if (GetTempPathW(MAX_PATH, tempPath)) {
                 WIMSetTemporaryPath(hWim, tempPath);
-                LogInfo(L"BackupVolume: Set WIM temporary path for capture: " + std::wstring(tempPath));
+                LogInfo(L"BackupVolume: Set SSB temporary path for capture: " + std::wstring(tempPath));
             }
             else {
-                LogInfo(L"BackupVolume: Failed to get temporary path, WIM capture may be slower");
+                LogInfo(L"BackupVolume: Failed to get temporary path, SSB capture may be slower");
             }
 
             // Ensure source path has trailing backslash for WIM API
@@ -1516,10 +1516,10 @@ extern "C" {
             //   - Valid handle on normal success  
             //   - (HANDLE)1 special marker when capture succeeded but no handle available
             if (hImage == INVALID_HANDLE_VALUE) {
-                LogError(L"BackupVolume: CaptureToWimImage FAILED for volume: " + actualSourcePath);
+                LogError(L"BackupVolume: CaptureToSSBImage FAILED for volume: " + actualSourcePath);
                 DWORD win32Error = GetLastError();
                 std::wstring detailedError = GetDetailedEngineErrorOrDefault(
-                    FormatDetailedErrorCode(L"BackupVolume: CaptureToWimImage failed.", win32Error));
+                    FormatDetailedErrorCode(L"BackupVolume: CaptureToSSBImage failed.", win32Error));
                 LogError(L"BackupVolume: Detailed failure", detailedError);
                 WIMCloseHandle(hWim);
                 std::wstring err = detailedError + L" Volume='" + actualSourcePath + L"'.";
@@ -1823,20 +1823,20 @@ extern "C" {
             }
 
             // Create WIM file for all volumes
-            if (logCallback) logCallback(0, L"Creating WIM file", destFile.c_str());
+            if (logCallback) logCallback(0, L"Creating SSB file", destFile.c_str());
 
             if (callback) {
-                callback(15, L"Creating WIM backup archive...");
+                callback(15, L"Creating SSB backup archive...");
             }
 
             HANDLE hWim = CreateWimFile(destFile.c_str(), compress, callback);
             if (!hWim || hWim == INVALID_HANDLE_VALUE) {
-                if (logCallback) logCallback(3, L"BackupDisk: CreateWimFile failed", destFile.c_str());
-                SetLastErrorMessage(L"Failed to create WIM file: " + destFile);
+                if (logCallback) logCallback(3, L"BackupDisk: CreateSSBFile failed", destFile.c_str());
+                SetLastErrorMessage(L"Failed to create SSB file: " + destFile);
                 return -4;
             }
 
-            if (logCallback) logCallback(1, L"WIM file created successfully", destFile.c_str());
+            if (logCallback) logCallback(1, L"SSB file created successfully", destFile.c_str());
 
             // CRITICAL: Set temporary path for WIM API before backup operations
             // WIM API requires temp directory for decompressing chunks and processing metadata
@@ -1844,10 +1844,10 @@ extern "C" {
             wchar_t tempPath[MAX_PATH];
             if (GetTempPathW(MAX_PATH, tempPath)) {
                 WIMSetTemporaryPath(hWim, tempPath);
-                LogInfo(L"BackupDisk: Set WIM temporary path: " + std::wstring(tempPath));
+                LogInfo(L"BackupDisk: Set SSB temporary path: " + std::wstring(tempPath));
             }
             else {
-                LogInfo(L"BackupDisk: Failed to get temporary path, WIM backup may be slower");
+                LogInfo(L"BackupDisk: Failed to get temporary path, SSB backup may be slower");
             }
 
             // Backup each volume as a separate image in the WIM file
@@ -1920,10 +1920,10 @@ extern "C" {
                 //   - Valid handle on normal success  
                 //   - (HANDLE)1 special marker when capture succeeded but no handle available
                 if (hImage == INVALID_HANDLE_VALUE) {
-                    LogError(L"BackupDisk: CaptureToWimImage FAILED for volume: " + volume);
+                    LogError(L"BackupDisk: CaptureToSSBImage FAILED for volume: " + volume);
                     DWORD win32Error = GetLastError();
                     std::wstring detailedError = GetDetailedEngineErrorOrDefault(
-                        FormatDetailedErrorCode(L"BackupDisk: CaptureToWimImage failed.", win32Error));
+                        FormatDetailedErrorCode(L"BackupDisk: CaptureToSSBImage failed.", win32Error));
                     LogError(L"BackupDisk: Detailed capture failure", detailedError);
                     if (logCallback) logCallback(3, L"BackupDisk: Volume capture failed", detailedError.c_str());
                     WIMCloseHandle(hWim);
@@ -1944,8 +1944,8 @@ extern "C" {
                 }
             }
 
-            LogInfo(L"BackupDisk: All volumes captured, finalizing WIM...");
-            if (logCallback) logCallback(0, L"All volumes captured", L"Finalizing WIM file...");
+            LogInfo(L"BackupDisk: All volumes captured, finalizing SSB...");
+            if (logCallback) logCallback(0, L"All volumes captured", L"Finalizing SSB file...");
 
             if (callback) {
                 callback(85, L"Finalizing backup archive...");
@@ -1953,8 +1953,8 @@ extern "C" {
 
             // Close WIM file
             WIMCloseHandle(hWim);
-            LogInfo(L"BackupDisk: WIM file closed successfully");
-            if (logCallback) logCallback(1, L"WIM file finalized successfully", destFile.c_str());
+            LogInfo(L"BackupDisk: SSB file closed successfully");
+            if (logCallback) logCallback(1, L"SSB file finalized successfully", destFile.c_str());
 
             // Handle system state if requested
             if (includeSystemState) {
@@ -2032,7 +2032,7 @@ extern "C" {
             }
 
             if (callback) {
-                callback(0, L"Starting incremental disk backup (WIM referential)...");
+                callback(0, L"Starting incremental disk backup (SSB referential)...");
             }
 
             // Enumerate volumes on this disk
@@ -2132,7 +2132,7 @@ extern "C" {
                 callback(15, L"Opening existing backup for incremental...");
             }
 
-            LogInfo(L"BackupDiskIncremental: Opening existing WIM file: " + destFile);
+            LogInfo(L"BackupDiskIncremental: Opening existing SSB file: " + destFile);
 
             // When opening existing WIM, compression type must be 0 (read from file)
             // Passing WIM_COMPRESS_LZMS/NONE when opening existing WIM causes error -4!
@@ -2143,7 +2143,7 @@ extern "C" {
 
             if (!hWim || hWim == INVALID_HANDLE_VALUE) {
                 DWORD wimError = GetLastError();
-                std::wstring err = L"Failed to open existing backup for incremental. WIM Error: " + 
+                std::wstring err = L"Failed to open existing backup for incremental. SSB Error: " + 
                                   std::to_wstring(wimError) + 
                                   L". File: " + destFile +
                                   L". System message: " + FormatSystemErrorMessage(wimError) +
@@ -2155,12 +2155,12 @@ extern "C" {
 
             // Check existing images in the WIM
             DWORD existingImageCount = CountWimImages(hWim);
-            LogInfo(L"BackupDiskIncremental: Existing WIM contains " + 
+            LogInfo(L"BackupDiskIncremental: Existing SSB contains " + 
                    std::to_wstring(existingImageCount) + L" image(s)");
 
             if (existingImageCount == 0) {
                 WIMCloseHandle(hWim);
-                std::wstring err = L"Base WIM file contains no images. Cannot create incremental backup.";
+                std::wstring err = L"Base SSB file contains no images. Cannot create incremental backup.";
                 LogError(L"BackupDiskIncremental: " + err);
                 SetLastErrorMessage(err);
                 return -5;
@@ -2303,7 +2303,7 @@ extern "C" {
                     WIMCloseHandle(hWim);
 
                     std::wstring err = L"Failed to capture incremental image " + std::to_wstring(volumeIndex);
-                    err += L". WIM capture error: " + std::to_wstring(captureError);
+                    err += L". SSB capture error: " + std::to_wstring(captureError);
                     err += L". Source path: " + actualSourcePath;
 
                     if (!vssError.empty()) {
@@ -2374,7 +2374,7 @@ extern "C" {
             }
 
             if (callback) {
-                callback(0, L"Starting differential disk backup (WIM referential)...");
+                callback(0, L"Starting differential disk backup (SSB referential)...");
             }
 
             // Enumerate volumes on this disk
@@ -2484,7 +2484,7 @@ extern "C" {
 
             if (!hWim || hWim == INVALID_HANDLE_VALUE) {
                 DWORD wimError = GetLastError();
-                std::wstring err = L"Failed to open existing backup for differential. WIM Error: " + 
+                std::wstring err = L"Failed to open existing backup for differential. SSB Error: " + 
                                   std::to_wstring(wimError) + 
                                   L". Ensure full backup exists and is not corrupted.";
                 SetLastErrorMessage(err);

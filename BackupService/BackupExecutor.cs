@@ -1328,7 +1328,36 @@ namespace SecureServerBackupService
                         }
                         else if (!isHyperVBackup)
                         {
-                            foreach (string sourcePath in sourcePaths)
+                            // For disk backups, deduplicate source paths to avoid backing up the same disk twice
+                            // (which would create duplicate restore points with identical timestamps)
+                            List<string> uniqueSourcePaths = new List<string>();
+                            HashSet<int> seenDiskNumbers = new HashSet<int>();
+
+                            if (job.Target == BackupTarget.Disk)
+                            {
+                                foreach (string sourcePath in sourcePaths)
+                                {
+                                    string resolvedPath = ResolveDriveLetterToPhysicalDisk(sourcePath, logger);
+                                    int diskNumber = ExtractDiskNumber(resolvedPath);
+
+                                    if (diskNumber >= 0)
+                                    {
+                                        if (seenDiskNumbers.Contains(diskNumber))
+                                        {
+                                            logger?.Invoke($"[WARNING] Skipping duplicate disk path for disk backup: {sourcePath} (resolves to disk {diskNumber}, already scheduled)");
+                                            continue;
+                                        }
+                                        seenDiskNumbers.Add(diskNumber);
+                                    }
+                                    uniqueSourcePaths.Add(sourcePath);
+                                }
+                            }
+                            else
+                            {
+                                uniqueSourcePaths = new List<string>(sourcePaths);
+                            }
+
+                            foreach (string sourcePath in uniqueSourcePaths)
                             {
                                 if (cancellationToken.IsCancellationRequested)
                                 {
