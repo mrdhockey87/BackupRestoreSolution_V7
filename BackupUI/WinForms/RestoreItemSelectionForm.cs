@@ -344,6 +344,13 @@ namespace SecureServerBackup.WinForms
 		{
 			ConfirmSelection();
 		}
+
+		private void BackButton_Click(object? sender, EventArgs e)
+		{
+			// Close this form with Retry result to signal "go back to restore point selection"
+			DialogResult = DialogResult.Retry;
+			Close();
+		}
 	}
 }
 

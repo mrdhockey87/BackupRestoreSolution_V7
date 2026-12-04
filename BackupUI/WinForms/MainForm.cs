@@ -1350,16 +1350,18 @@ namespace SecureServerBackup.WinForms
 
 		private async Task<RestoreSelectionContext?> PromptForRestoreSelectionAsync(AvailableBackupInfo backup, bool requireAlternateDestination)
 		{
-			using var restorePointForm = new RestorePointSelectionForm(backup);
-			if (restorePointForm.ShowDialog(this) != DialogResult.OK || restorePointForm.SelectedRestorePoint == null)
+			while (true)
 			{
-				return null;
-			}
+				using var restorePointForm = new RestorePointSelectionForm(backup);
+				if (restorePointForm.ShowDialog(this) != DialogResult.OK || restorePointForm.SelectedRestorePoint == null)
+				{
+					return null;
+				}
 
-			RestorePoint selectedRestorePoint = restorePointForm.SelectedRestorePoint;
+				RestorePoint selectedRestorePoint = restorePointForm.SelectedRestorePoint;
 
-				// Show one type-specific scope dialog — never two.
-				if (RestoreWorkflowHelper.IsFileFolderBackupType(backup.BackupType, selectedRestorePoint.FilePath))
+					// Show one type-specific scope dialog — never two.
+					if (RestoreWorkflowHelper.IsFileFolderBackupType(backup.BackupType, selectedRestorePoint.FilePath))
 				{
 					// ── File / folder backup ──────────────────────────────────────────────
 					CustomDialogResult fileAllDecision = CustomDialogService.Show(this,
@@ -1459,7 +1461,15 @@ namespace SecureServerBackup.WinForms
 			}
 
 			using var itemForm = new RestoreItemSelectionForm(backup, selectedRestorePoint, items.ToList());
-			if (itemForm.ShowDialog(this) != DialogResult.OK || itemForm.SelectedItems.Count == 0)
+			DialogResult itemFormResult = itemForm.ShowDialog(this);
+
+			if (itemFormResult == DialogResult.Retry)
+			{
+				// User clicked "Back" - loop back to restore point selection
+				continue;
+			}
+
+			if (itemFormResult != DialogResult.OK || itemForm.SelectedItems.Count == 0)
 			{
 				return null;
 			}
@@ -1472,29 +1482,32 @@ namespace SecureServerBackup.WinForms
 				ScopeKind = RestoreScopeKind.SelectedItems,
 				SelectedItems = itemForm.SelectedItems
 			};
+			}
 		}
 
 		private async Task<RestoreSelectionContext?> PromptForRestoreSelection(AvailableBackupInfo backup, bool requireAlternateDestination)
 		{
-			using var restorePointForm = new RestorePointSelectionForm(backup);
-			if (restorePointForm.ShowDialog(this) != DialogResult.OK || restorePointForm.SelectedRestorePoint == null)
+			while (true)
 			{
-				return null;
-			}
-
-			System.Collections.Generic.IReadOnlyList<RestorePoint> restorePoints = RestoreWorkflowHelper.GetRestorePointsForBackup(backup.BackupPath);
-			RestorePoint selectedRestorePoint = restorePointForm.SelectedRestorePoint;
-			bool isGroupedRestore = restorePoints.Count == 1;
-			if (!isGroupedRestore)
-			{
-				return new RestoreSelectionContext
+				using var restorePointForm = new RestorePointSelectionForm(backup);
+				if (restorePointForm.ShowDialog(this) != DialogResult.OK || restorePointForm.SelectedRestorePoint == null)
 				{
-					Backup = backup,
-					RestorePoint = selectedRestorePoint,
-					RequireAlternateDestination = requireAlternateDestination,
-					ScopeKind = RestoreScopeKind.All
-				};
-			}
+					return null;
+				}
+
+				System.Collections.Generic.IReadOnlyList<RestorePoint> restorePoints = RestoreWorkflowHelper.GetRestorePointsForBackup(backup.BackupPath);
+				RestorePoint selectedRestorePoint = restorePointForm.SelectedRestorePoint;
+				bool isGroupedRestore = restorePoints.Count == 1;
+				if (!isGroupedRestore)
+				{
+					return new RestoreSelectionContext
+					{
+						Backup = backup,
+						RestorePoint = selectedRestorePoint,
+						RequireAlternateDestination = requireAlternateDestination,
+						ScopeKind = RestoreScopeKind.All
+					};
+				}
 
 			CustomDialogResult restoreAllDecision = CustomDialogService.Show(this,
 				"Do you want to restore all files or volumes from the selected restore point?\n\nChoose Yes to restore everything, No to choose specific items, or Cancel to stop.",
@@ -1552,7 +1565,15 @@ namespace SecureServerBackup.WinForms
 			}
 
 			using var itemForm = new RestoreItemSelectionForm(backup, selectedRestorePoint, items);
-			if (itemForm.ShowDialog(this) != DialogResult.OK || itemForm.SelectedItems.Count == 0)
+			DialogResult itemFormResult = itemForm.ShowDialog(this);
+
+			if (itemFormResult == DialogResult.Retry)
+			{
+				// User clicked "Back" - loop back to restore point selection
+				continue;
+			}
+
+			if (itemFormResult != DialogResult.OK || itemForm.SelectedItems.Count == 0)
 			{
 				return null;
 			}
@@ -1565,6 +1586,7 @@ namespace SecureServerBackup.WinForms
 				ScopeKind = RestoreScopeKind.SelectedItems,
 				SelectedItems = itemForm.SelectedItems
 			};
+			}
 		}
 
 		private bool IsBootRelatedBackup(AvailableBackupInfo backup)

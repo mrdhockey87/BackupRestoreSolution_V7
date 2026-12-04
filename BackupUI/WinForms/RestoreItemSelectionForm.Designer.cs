@@ -15,6 +15,7 @@ namespace SecureServerBackup.WinForms
 		private ProgressBar pbLoading = null!;
 		private Label helpLabel = null!;
 		private Button nextButton = null!;
+		private Button backButton = null!;
 		private Button selectAllButton = null!;
 		private Button unselectAllButton = null!;
 		private Button? cancelButton;
@@ -38,6 +39,7 @@ namespace SecureServerBackup.WinForms
 			txtLoadingStatus = new Label();
 			helpLabel = new Label();
 			nextButton = new Button();
+			backButton = new Button();
 			selectAllButton = new Button();
 			unselectAllButton = new Button();
 			cancelButton = new Button();
@@ -121,6 +123,17 @@ namespace SecureServerBackup.WinForms
 			nextButton.UseVisualStyleBackColor = true;
 			nextButton.Click += NextButton_Click;
 			// 
+			// backButton
+			// 
+			backButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+			backButton.Location = new Point(382, 367);
+			backButton.Name = "backButton";
+			backButton.Size = new Size(84, 27);
+			backButton.TabIndex = 8;
+			backButton.Text = "Back";
+			backButton.UseVisualStyleBackColor = true;
+			backButton.Click += BackButton_Click;
+			// 
 			// selectAllButton
 			// 
 			selectAllButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
@@ -161,9 +174,10 @@ namespace SecureServerBackup.WinForms
 			AutoScaleMode = AutoScaleMode.Font;
 			BackColor = Color.White;
 			CancelButton = cancelButton;
-			ClientSize = new Size(665, 402);
+			ClientSize = new Size(755, 402);
 			Controls.Add(cancelButton);
 			Controls.Add(nextButton);
+			Controls.Add(backButton);
 			Controls.Add(unselectAllButton);
 			Controls.Add(selectAllButton);
 			Controls.Add(helpLabel);
