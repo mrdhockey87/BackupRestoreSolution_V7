@@ -77,14 +77,14 @@ namespace SecureServerBackup
  *                    both physical disk paths (\\.\\ PHYSICALDRIVE5) and drive letters (W:\\), the same disk was
  *                    backed up twice, creating duplicate images with identical timestamps. Solution: Deduplicate
  *                    disk paths by tracking disk numbers; for disk backups, only process each unique disk once.
- *                    File/folder backups process all unique paths as before. mdail 12/5/2026
+ *                    File/folder backups process all unique paths as before. mdail 12/4/2026
  *  Version 7.4.13.56 Fixed duplicate restore points appearing in incremental backups. Root cause: archive
  *                    image cache used only file path as key, returning stale images when backup file was
  *                    modified by incremental backup operations. Solution: Cache key now includes file's
  *                    LastWriteTimeUtc.Ticks, automatically invalidating cache when backup file changes.
  *                    This ensures GetRestorePointsForBackup always reads current images from disk after
  *                    incremental backups complete, eliminating duplicate restore points with identical
- *                    timestamps. mdail 12/5/2026
+ *                    timestamps. mdail 12/4/2026
  *  Version 7.4.13.55 Fixed several messages to the log & debug that did not use the SSB when
  *                    they should have. mdail 12/4/2026
  *  Version 7.4.13.54 Fixed backup list refresh showing empty lists when clicking Refresh during active
