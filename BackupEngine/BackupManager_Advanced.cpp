@@ -947,7 +947,7 @@ HANDLE CaptureToWimImage(HANDLE hWim, const wchar_t* sourcePath, const wchar_t* 
         LogInfo(L"CaptureToSSBImage: Calling WIMCaptureImage with folder filter...");
         hImage = WIMCaptureImage(hWim, sourcePath, 0);
         DWORD captureErr = GetLastError();
-        LogInfo(L"CaptureToSSBImage: WIMCaptureImage returned, hImage=" + std::to_wstring(reinterpret_cast<uintptr_t>(hImage)) + 
+        LogInfo(L"CaptureToSSBImage: WIMCaptureImage returned, hImage=" + std::to_wstring(reinterpret_cast<uintptr_t>(hImage)) +
                 L", GetLastError=" + std::to_wstring(captureErr));
 
         // Unregister callback (cast to FARPROC per Windows ADK signature)
