@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.59";
+        private static readonly string version_fallback_number = "7.4.13.60";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,11 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.13.60 Added progress dialog to Service Management Form during service installation and startup.
+ *                    Users now receive real-time status updates ("Installing service...", "Starting service...",
+ *                    "Service started successfully!") instead of appearing to hang. Progress dialog with animated
+ *                    marquee progress bar displays during 5-10 second installation/startup process. Improves UX by
+ *                    providing visual feedback and eliminating perceived application freeze. mdail 12/5/2026
  *  Version 7.4.13.59 Removed the log files that were not shown in the Activity tab. The files were being created
  *                    in the SecureServerBackupService folder but not being displayed in the UI. The log files 
  *                    were simply sitting there using up space and would just continue to grow with no way to
