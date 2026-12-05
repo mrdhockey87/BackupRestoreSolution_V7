@@ -117,6 +117,7 @@ namespace SecureServerBackup.WinForms
 					completionForm.ConfigureFailure(jobName, progress.ErrorMessage);
 				}
 
+				SecureServerBackup.Util.Util.CenterForm(completionForm, this);
 				completionForm.ShowDialog(this);
 				if (completionForm.WasAutoClose)
 				{

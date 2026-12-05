@@ -1031,6 +1031,7 @@ namespace SecureServerBackup.WinForms
 					restoreTargetKind == RestoreTargetKind.Disk
 						? "This backup contains multiple volumes. Select a single volume or the entire disk group to restore."
 						: "Select the volume to restore from this backup.");
+				SecureServerBackup.Util.Util.CenterForm(selectionDialog, this);
 				if (selectionDialog.ShowDialog(this) != DialogResult.OK || !selectionDialog.Confirmed)
 				{
 					return false;
@@ -1059,6 +1060,7 @@ namespace SecureServerBackup.WinForms
 			}
 
 			using var sizingForm = new VolumeConfigurationForm(volumesToResize.ToList(), targetDiskSizeBytes, 4096, 4096);
+			SecureServerBackup.Util.Util.CenterForm(sizingForm, this);
 			if (sizingForm.ShowDialog(this) != DialogResult.OK || sizingForm.FinalConfiguration == null)
 			{
 				return false;
@@ -1107,6 +1109,7 @@ namespace SecureServerBackup.WinForms
 
 				var fallbackVolume = CreateSingleVolumeFallbackVolumeInfo(imageInfoResult.Images[0], targetCapacityBytes);
 				using var sizingForm = new VolumeConfigurationForm(new List<VolumeInfo> { fallbackVolume }, targetCapacityBytes, 4096, 4096);
+				SecureServerBackup.Util.Util.CenterForm(sizingForm, this);
 				if (sizingForm.ShowDialog(this) != DialogResult.OK || sizingForm.FinalConfiguration == null)
 				{
 					return false;

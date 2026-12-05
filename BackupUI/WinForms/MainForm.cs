@@ -1202,6 +1202,7 @@ namespace SecureServerBackup.WinForms
 		private void OpenNewBackup()
 		{
 			using var form = new BackupNewEditForm();
+			Util.Util.CenterForm(form, this);
 			form.ShowDialog(this);
 			LoadBackupJobs();
 			LoadVerifyBackups();
@@ -1335,11 +1336,13 @@ namespace SecureServerBackup.WinForms
 						: RestoreWorkflowHelper.GetBackupItemsForRestorePoint(restoreSelection.RestorePoint)) == RestoreTargetKind.FileOrFolder)
 				{
 					using var restoreForm = new RestoreFileSelectionForm(restoreSelection);
+					Util.Util.CenterForm(restoreForm, this);
 					restoreForm.ShowDialog(this);
 					return;
 				}
 
 				using var restoreImageForm = new RestoreImageSelectionForm(restoreSelection);
+				Util.Util.CenterForm(restoreImageForm, this);
 				restoreImageForm.ShowDialog(this);
 			}
 			catch (Exception ex)
@@ -1353,6 +1356,7 @@ namespace SecureServerBackup.WinForms
 			while (true)
 			{
 				using var restorePointForm = new RestorePointSelectionForm(backup);
+				Util.Util.CenterForm(restorePointForm, this);
 				if (restorePointForm.ShowDialog(this) != DialogResult.OK || restorePointForm.SelectedRestorePoint == null)
 				{
 					return null;
@@ -1360,8 +1364,8 @@ namespace SecureServerBackup.WinForms
 
 				RestorePoint selectedRestorePoint = restorePointForm.SelectedRestorePoint;
 
-					// Show one type-specific scope dialog — never two.
-					if (RestoreWorkflowHelper.IsFileFolderBackupType(backup.BackupType, selectedRestorePoint.FilePath))
+				// Show one type-specific scope dialog — never two.
+				if (RestoreWorkflowHelper.IsFileFolderBackupType(backup.BackupType, selectedRestorePoint.FilePath))
 				{
 					// ── File / folder backup ──────────────────────────────────────────────
 					CustomDialogResult fileAllDecision = CustomDialogService.Show(this,
@@ -1413,6 +1417,7 @@ namespace SecureServerBackup.WinForms
 							if (volumes.Count > 1)
 							{
 								using var volumeForm = new RestoreVolumeSelectionForm(volumes, true, "Select the volume or full set of volumes to restore from this restore point.");
+								Util.Util.CenterForm(volumeForm, this);
 								if (volumeForm.ShowDialog(this) != DialogResult.OK || !volumeForm.Confirmed)
 								{
 									return null;
@@ -1450,38 +1455,39 @@ namespace SecureServerBackup.WinForms
 					}
 				}
 
-			// Handle selected files/folders or volume files - only load if user chose "No" above
-			using var cts = new CancellationTokenSource();
-			System.Collections.Generic.IReadOnlyList<BackupFileEntry> items = await Task.Run(() =>
-				RestoreWorkflowHelper.ListArchiveContentsAsync(selectedRestorePoint.FilePath, selectedRestorePoint.ImageIndex, cts.Token));// GetBackupItemsForRestorePoint(selectedRestorePoint));
-			if (items.Count == 0)
-			{
-				CustomDialogService.ShowWarning(this, "No selectable files or folders were found for the selected restore point.", "Restore Items Unavailable");
-				return null;
-			}
+				// Handle selected files/folders or volume files - only load if user chose "No" above
+				using var cts = new CancellationTokenSource();
+				System.Collections.Generic.IReadOnlyList<BackupFileEntry> items = await Task.Run(() =>
+					RestoreWorkflowHelper.ListArchiveContentsAsync(selectedRestorePoint.FilePath, selectedRestorePoint.ImageIndex, cts.Token));// GetBackupItemsForRestorePoint(selectedRestorePoint));
+				if (items.Count == 0)
+				{
+					CustomDialogService.ShowWarning(this, "No selectable files or folders were found for the selected restore point.", "Restore Items Unavailable");
+					return null;
+				}
 
-			using var itemForm = new RestoreItemSelectionForm(backup, selectedRestorePoint, items.ToList());
-			DialogResult itemFormResult = itemForm.ShowDialog(this);
+				using var itemForm = new RestoreItemSelectionForm(backup, selectedRestorePoint, items.ToList());
+				Util.Util.CenterForm(itemForm, this);
+				DialogResult itemFormResult = itemForm.ShowDialog(this);
 
-			if (itemFormResult == DialogResult.Retry)
-			{
-				// User clicked "Back" - loop back to restore point selection
-				continue;
-			}
+				if (itemFormResult == DialogResult.Retry)
+				{
+					// User clicked "Back" - loop back to restore point selection
+					continue;
+				}
 
-			if (itemFormResult != DialogResult.OK || itemForm.SelectedItems.Count == 0)
-			{
-				return null;
-			}
+				if (itemFormResult != DialogResult.OK || itemForm.SelectedItems.Count == 0)
+				{
+					return null;
+				}
 
-			return new RestoreSelectionContext
-			{
-				Backup = backup,
-				RestorePoint = selectedRestorePoint,
-				RequireAlternateDestination = requireAlternateDestination,
-				ScopeKind = RestoreScopeKind.SelectedItems,
-				SelectedItems = itemForm.SelectedItems
-			};
+				return new RestoreSelectionContext
+				{
+					Backup = backup,
+					RestorePoint = selectedRestorePoint,
+					RequireAlternateDestination = requireAlternateDestination,
+					ScopeKind = RestoreScopeKind.SelectedItems,
+					SelectedItems = itemForm.SelectedItems
+				};
 			}
 		}
 
@@ -1490,6 +1496,7 @@ namespace SecureServerBackup.WinForms
 			while (true)
 			{
 				using var restorePointForm = new RestorePointSelectionForm(backup);
+				Util.Util.CenterForm(restorePointForm, this);
 				if (restorePointForm.ShowDialog(this) != DialogResult.OK || restorePointForm.SelectedRestorePoint == null)
 				{
 					return null;
@@ -1535,6 +1542,7 @@ namespace SecureServerBackup.WinForms
 			if (volumes.Count > 1)
 			{
 				using var volumeForm = new RestoreVolumeSelectionForm(volumes, true, "Select the volume or full set of volumes to restore from this restore point.");
+				Util.Util.CenterForm(volumeForm, this);
 				if (volumeForm.ShowDialog(this) != DialogResult.OK || !volumeForm.Confirmed)
 				{
 					return null;
@@ -1565,6 +1573,7 @@ namespace SecureServerBackup.WinForms
 			}
 
 			using var itemForm = new RestoreItemSelectionForm(backup, selectedRestorePoint, items);
+			Util.Util.CenterForm(itemForm, this);
 			DialogResult itemFormResult = itemForm.ShowDialog(this);
 
 			if (itemFormResult == DialogResult.Retry)
@@ -1766,6 +1775,7 @@ namespace SecureServerBackup.WinForms
 		private void OpenImportBackup()
 		{
 			using var form = new ImportBackupForm();
+			Util.Util.CenterForm(form, this);
 			form.ShowDialog(this);
 			LoadBackupJobs();
 			LoadVerifyBackups();
@@ -1788,18 +1798,21 @@ namespace SecureServerBackup.WinForms
 		private void OpenServiceManagement()
 		{
 			using var form = new ServiceManagementForm();
+			Util.Util.CenterForm(form, this);
 			form.ShowDialog(this);
 		}
 
 		private void OpenRecoveryEnvironment()
 		{
 			using var form = new RecoveryEnvironmentForm();
+			Util.Util.CenterForm(form, this);
 			form.ShowDialog(this);
 		}
 
 		private void OpenAbout()
 		{
 			using var form = new AboutForm();
+			Util.Util.CenterForm(form, this);
 			form.ShowDialog(this);
 		}
 

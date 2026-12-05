@@ -466,6 +466,7 @@ namespace SecureServerBackup.WinForms
 				try
 				{
 					var diskDialog = new DiskSelectionNewForm(GetSelectedDiskIndexes());
+					SecureServerBackup.Util.Util.CenterForm(diskDialog, this);
 					if (diskDialog.ShowDialog(this) == DialogResult.OK && diskDialog.SelectedDisk != null)
 					{
 						DiskSelectionNewForm.DiskInfo disk = diskDialog.SelectedDisk;
@@ -504,6 +505,7 @@ namespace SecureServerBackup.WinForms
 			{
 				List<string> currentExclusions = _editingJob?.UserExclusions ?? new List<string>();
 				ExclusionsManagementNewForm form = new ExclusionsManagementNewForm(currentExclusions);
+				SecureServerBackup.Util.Util.CenterForm(form, this);
 				if (form.ShowDialog(this) != DialogResult.OK)
 				{
 					return;
@@ -1000,6 +1002,7 @@ namespace SecureServerBackup.WinForms
 			if (e.Node?.Tag is DriveTreeItem { ItemType: DriveTreeItemType.NetworkBrowser })
 			{
 				using var dialog = new NetworkPathNewForm();
+				SecureServerBackup.Util.Util.CenterForm(dialog, this);
 				if (dialog.ShowDialog(this) == DialogResult.OK)
 				{
 					NetworkPathHelpers.AddNetworkPathToTree(dialog.NetworkPath, driveItems, this, treeDrives);
@@ -1358,6 +1361,7 @@ namespace SecureServerBackup.WinForms
 				int targetAus = VolumeConfigHelpers.GetTargetAllocationUnitSize(rbCloneDisk, rbCloneVirtual, txtCloneDestination, txtDestination);
 
 				var configWindow = new VolumeConfigurationNewForm(selectedVolumes, targetDiskSize, sourceAus, targetAus);
+				SecureServerBackup.Util.Util.CenterForm(configWindow, this);
 				if (configWindow.ShowDialog() != DialogResult.OK)
 				{
 					hasTargetSelected = false;

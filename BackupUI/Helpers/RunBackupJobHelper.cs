@@ -129,6 +129,7 @@ namespace SecureServerBackup.Helpers
 					try
 					{
 						using var form = new ServiceManagementForm();
+						Util.Util.CenterForm(form, owner);
 						form.ShowDialog(owner);
 					}
 					catch (Exception ex)

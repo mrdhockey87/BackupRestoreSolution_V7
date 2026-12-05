@@ -1250,6 +1250,7 @@ namespace SecureServerBackup.WinForms
 			try
 			{
 				using var exclusionsForm = new ExclusionsManagementForm(new List<string>(nativeUserExclusions));
+				SecureServerBackup.Util.Util.CenterForm(exclusionsForm, this);
 				if (exclusionsForm.ShowDialog(this) == DialogResult.OK)
 				{
 					nativeUserExclusions.Clear();

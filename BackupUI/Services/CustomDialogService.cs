@@ -107,6 +107,17 @@ namespace SecureServerBackup.Services
 				using var dialog = new CustomDialogForm();
 				dialog.Configure(message, title, buttons, icon);
 
+				// Center the dialog on the owner form
+				if (owner is Form ownerForm)
+				{
+					SecureServerBackup.Util.Util.CenterForm(dialog, ownerForm);
+				}
+				else if (owner is not null)
+				{
+					// If owner is not a Form but implements IWin32Window, try to center anyway
+					SecureServerBackup.Util.Util.CenterForm(dialog, null);
+				}
+
 				if (owner is not null)
 				{
 					dialog.ShowDialog(owner);

@@ -217,9 +217,7 @@ namespace SecureServerBackup.WinForms
 
 			// Show progress dialog
 			using var progressForm = new ServiceInstallationProgressForm();
-			progressForm.StartPosition = FormStartPosition.Manual;
-			progressForm.Location = new Point(this.Location.X + (this.Width - progressForm.Width) / 2,
-									this.Location.Y + (this.Height - progressForm.Height) / 2);
+			Util.Util.CenterForm(progressForm, this);
 			progressForm.Show(this);
 			progressForm.UpdateStatus("Installing service...");
 

@@ -233,6 +233,7 @@ namespace SecureServerBackup.WinForms
 			try
 			{
 				using var detailForm = new ActivityDetailForm(jobName);
+				SecureServerBackup.Util.Util.CenterForm(detailForm, this);
 				detailForm.ShowDialog(this);
 			}
 			catch (Exception ex)
@@ -272,6 +273,7 @@ namespace SecureServerBackup.WinForms
 			}
 
 			using var exportForm = new ExportOptionsForm();
+			SecureServerBackup.Util.Util.CenterForm(exportForm, this);
 			if (exportForm.ShowDialog(this) != DialogResult.OK)
 			{
 				return;

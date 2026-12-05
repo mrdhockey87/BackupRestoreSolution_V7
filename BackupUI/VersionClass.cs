@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.60";
+        private static readonly string version_fallback_number = "7.4.13.61";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,16 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.13.61 Systematically added Util.CenterForm() calls to all custom form ShowDialog() calls
+ *                    throughout BackupUI\WinForms folder. Forms now consistently center on their parent/owner
+ *                    forms across the entire application. Updated files: ActivityManagementForm (Activity Detail,
+ *                    Export Options), BackupNewForm (Exclusions Management), BackupNewEditForm (Disk Selection,
+ *                    Exclusions, Network Path, Volume Configuration), BackupProgressForm (Backup Completion),
+ *                    RestoreImageSelectionForm (Restore Volume Selection, Volume Configuration), and
+ *                    ScheduleManagementForm (Next Run Time Edit, Backup New/Edit, Service Management). Also
+ *                    updated CustomDialogService to call CenterForm before showing all custom dialogs, ensuring
+ *                    consistent, centered dialog appearance throughout application. Total: 16 CenterForm calls
+ *                    added, all dialogs now center on parent windows. mdail 12/5/2026
  *  Version 7.4.13.60 Added progress dialog to Service Management Form during service installation and startup.
  *                    Users now receive real-time status updates ("Installing service...", "Starting service...",
  *                    "Service started successfully!") instead of appearing to hang. Progress dialog with animated
