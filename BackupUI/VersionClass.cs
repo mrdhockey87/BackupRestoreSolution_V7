@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.58";
+        private static readonly string version_fallback_number = "7.4.13.59";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,10 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.13.59 Removed the log files that were not shown in the Activity tab. The files were being created
+ *                    in the SecureServerBackupService folder but not being displayed in the UI. The log files 
+ *                    were simply sitting there using up space and would just continue to grow with no way to
+ *                    clean them up ever. mdail 12/5/2026
  *  Version 7.4.13.58 Added Back button to Restore Selected Items form for navigation to previous restore point
  *                    selection. Users can now click Back when viewing items to change their selected restore point
  *                    without cancelling entire restore workflow. Back button is disabled during item loading to

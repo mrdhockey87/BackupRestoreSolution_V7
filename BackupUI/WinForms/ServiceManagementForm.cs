@@ -215,20 +215,41 @@ namespace SecureServerBackup.WinForms
 				return;
 			}
 
-			bool installSuccess = await serviceManager.InstallServiceAsync(servicePath);
-			if (!installSuccess)
-			{
-				CustomDialogService.ShowError(this, "Failed to install service. Make sure you run as Administrator.", "Error");
-				return;
-			}
+			// Show progress dialog
+			using var progressForm = new ServiceInstallationProgressForm();
+			progressForm.Show(this);
+			progressForm.UpdateStatus("Installing service...");
 
-			await Task.Delay(1000);
-			bool startSuccess = await serviceManager.StartServiceAsync();
-			CustomDialogService.Show(this, startSuccess ? "Service installed and started successfully!" : "Service installed successfully, but failed to start automatically.",
-				startSuccess ? "Success" : "Partial Success",
-				DialogButtons.OK,
-				startSuccess ? DialogIcon.Success : DialogIcon.Warning);
-			await RefreshStatusAsync();
+			try
+			{
+				bool installSuccess = await serviceManager.InstallServiceAsync(servicePath);
+				if (!installSuccess)
+				{
+					progressForm.Close();
+					CustomDialogService.ShowError(this, "Failed to install service. Make sure you run as Administrator.", "Error");
+					return;
+				}
+
+				progressForm.UpdateStatus("Service installed successfully. Starting service...");
+				await Task.Delay(1000);
+
+				bool startSuccess = await serviceManager.StartServiceAsync();
+				progressForm.UpdateStatus(startSuccess ? "Service started successfully!" : "Failed to start service automatically.");
+				await Task.Delay(1500);  // Show final message briefly
+
+				progressForm.Close();
+
+				CustomDialogService.Show(this, startSuccess ? "Service installed and started successfully!" : "Service installed successfully, but failed to start automatically.",
+					startSuccess ? "Success" : "Partial Success",
+					DialogButtons.OK,
+					startSuccess ? DialogIcon.Success : DialogIcon.Warning);
+				await RefreshStatusAsync();
+			}
+			catch (Exception ex)
+			{
+				progressForm.Close();
+				CustomDialogService.ShowError(this, $"An error occurred during installation: {ex.Message}", "Error");
+			}
 		}
 
 		private async Task UninstallServiceAsync()

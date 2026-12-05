@@ -18,10 +18,6 @@ namespace SecureServerBackupService
         private readonly BackupExecutor _backupExecutor;
         private readonly BackupProgressTracker _progressTracker;
         private readonly BackupServiceCommunication _communication;
-        private static readonly string LogFilePath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-            "SecureServerBackupService",
-            "service.log");
         private static readonly string JobsFilePath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
             "SecureServerBackupService",
@@ -50,7 +46,6 @@ namespace SecureServerBackupService
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             _logger.LogInformation("Backup Scheduler Service started at: {time}", DateTimeOffset.Now);
-            LogToFile("Backup Scheduler Service started");
 
             // Initialize file watcher for jobs.json changes
             InitializeJobsFileWatcher();
@@ -59,13 +54,7 @@ namespace SecureServerBackupService
             {
                 try
                 {
-                    // DIAGNOSTIC: Log scheduling check
-                    LogToFile($"[SCHEDULING] Checking for due jobs at {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-
                     var dueJobs = _jobManager.GetJobsDueForExecution();
-
-                    // DIAGNOSTIC: Log how many jobs are due
-                    LogToFile($"[SCHEDULING] Found {dueJobs.Count} job(s) due for execution");
 
                     foreach (var job in dueJobs)
                     {
@@ -75,12 +64,10 @@ namespace SecureServerBackupService
                         // Don't start if already running
                         if (_progressTracker.IsJobRunning(job.Id))
                         {
-                            LogToFile($"[SCHEDULING] Job '{job.Name}' is already running, skipping");
                             continue;
                         }
 
                         _logger.LogInformation("Executing scheduled job: {jobName}", job.Name);
-                        LogToFile($"Executing scheduled job: {job.Name}");
 
                         // Execute in background
                         _ = Task.Run(() => ExecuteBackupJobAsync(job, stoppingToken), stoppingToken);
@@ -90,7 +77,6 @@ namespace SecureServerBackupService
                     if (_jobsFileChanged)
                     {
                         _jobsFileChanged = false;
-                        LogToFile("[SCHEDULING] Jobs file changed, reloading and checking again immediately");
                         await Task.Delay(TimeSpan.FromMilliseconds(100), stoppingToken); // Brief delay for file write to complete
                     }
                     else
@@ -105,7 +91,6 @@ namespace SecureServerBackupService
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "Error in backup scheduler");
-                    LogToFile($"Error in backup scheduler: {ex.Message}");
                     await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
                 }
             }
@@ -114,7 +99,6 @@ namespace SecureServerBackupService
             _jobsFileWatcher?.Dispose();
 
             _logger.LogInformation("Backup Scheduler Service stopped at: {time}", DateTimeOffset.Now);
-            LogToFile("Backup Scheduler Service stopped");
         }
 
         private void InitializeJobsFileWatcher()
@@ -134,16 +118,13 @@ namespace SecureServerBackupService
                 _jobsFileWatcher.Changed += (s, e) =>
                 {
                     _jobsFileChanged = true;
-                    LogToFile("[WATCHER] jobs.json file changed, will reload on next check");
                 };
 
                 _jobsFileWatcher.EnableRaisingEvents = true;
-                LogToFile("[WATCHER] File system watcher initialized for jobs.json");
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Failed to initialize jobs file watcher");
-                LogToFile($"[WATCHER] Failed to initialize: {ex.Message}");
             }
         }
 
@@ -206,7 +187,6 @@ namespace SecureServerBackupService
                     (percentage, message) => _progressTracker.UpdateProgress(job.Id, percentage, message),
                     _progressTracker.GetCancellationToken(job.Id),
                     message => {
-                        LogToFile(message);
                         LogJobMessage(job, message, job.DestinationPath);
                     });
 
@@ -217,7 +197,6 @@ namespace SecureServerBackupService
                 if (success && job.VerifyAfterBackup && !_progressTracker.GetCancellationToken(job.Id).IsCancellationRequested)
                 {
                     _logger.LogInformation("Starting verification after backup completion for job: {jobName}", job.Name);
-                    LogToFile($"Starting verification after backup completion for: {job.Name}");
                     BackupLogger.LogInfo(job.Name, "Starting backup verification after completion");
 
                     // Transition to verification phase
@@ -228,21 +207,19 @@ namespace SecureServerBackupService
                         (percentage, message) => _progressTracker.UpdateProgress(job.Id, percentage, message),
                         _progressTracker.GetCancellationToken(job.Id),
                         message => {
-                            LogToFile(message);
+                            //  (message);
                             LogJobMessage(job, message);
                         });
 
                     if (verifySuccess)
                     {
                         _logger.LogInformation("Verification completed successfully for job: {jobName}", job.Name);
-                        LogToFile($"Verification completed successfully for: {job.Name}");
                         _progressTracker.UpdateProgress(job.Id, 100, "Backup completed successfully!");
                         BackupLogger.LogSuccess(job.Name, "Backup verification completed successfully");
                     }
                     else
                     {
                         _logger.LogError("Verification failed for job: {jobName}", job.Name);
-                        LogToFile($"Verification failed for: {job.Name}");
                         BackupLogger.LogError(job.Name, "Backup verification failed");
                         success = false; // Mark overall job as failed if verification fails
                     }
@@ -253,19 +230,16 @@ namespace SecureServerBackupService
                 if (wasCancelled)
                 {
                     _logger.LogInformation("Job was cancelled by user: {jobName}", job.Name);
-                    LogToFile($"Job cancelled by user: {job.Name}");
                     BackupLogger.LogWarning(job.Name, "Backup cancelled by user");
                 }
                 else if (success)
                 {
                     _logger.LogInformation("Job completed successfully: {jobName}", job.Name);
-                    LogToFile($"Job completed successfully: {job.Name}");
                     BackupLogger.LogSuccess(job.Name, "Backup completed successfully", job.DestinationPath);
                 }
                 else
                 {
                     _logger.LogError("Job failed: {jobName}", job.Name);
-                    LogToFile($"Job failed: {job.Name}");
                     BackupLogger.LogError(job.Name, "Backup failed");
                 }
 
@@ -275,8 +249,6 @@ namespace SecureServerBackupService
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error executing job: {jobName}", job.Name);
-                LogToFile($"Error executing job {job.Name}: {ex.Message}");
-                LogToFile($"[EXCEPTION] Stack trace: {ex.StackTrace}");
                 BackupLogger.LogError(job.Name, "Error executing backup job", ex.Message);
                 _progressTracker.CompleteJob(job.Id, false, ex.Message);
 
@@ -321,25 +293,6 @@ namespace SecureServerBackupService
             }
 
             BackupLogger.LogInfo(job.Name, message, details);
-        }
-
-        private void LogToFile(string message)
-        {
-            try
-            {
-                var directory = Path.GetDirectoryName(LogFilePath);
-                if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
-                {
-                    Directory.CreateDirectory(directory);
-                }
-
-                var logMessage = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {message}{Environment.NewLine}";
-                File.AppendAllText(LogFilePath, logMessage);
-            }
-            catch
-            {
-                // Ignore logging errors
-            }
         }
 
         // NOTE: Don't dispose _communication - it's managed by DI container as IHostedService
