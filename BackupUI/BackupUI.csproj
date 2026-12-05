@@ -81,12 +81,6 @@
     <Compile Update="WinForms\ActivityManagementForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Update="WinForms\BackupNewForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Update="WinForms\BackupNewForm.Designer.cs">
-      <DependentUpon>BackupNewForm.cs</DependentUpon>
-    </Compile>
     <Compile Update="WinForms\ExclusionsManagementForm.cs">
       <SubType>Form</SubType>
     </Compile>

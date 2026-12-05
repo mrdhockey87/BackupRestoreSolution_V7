@@ -819,10 +819,9 @@ namespace SecureServerBackup.WinForms
 				}
 			}
 
-			return backups
+			return [.. backups
 				.OrderByDescending(backup => backup.BackupDate)
-				.ThenBy(backup => backup.BackupName, StringComparer.OrdinalIgnoreCase)
-				.ToList();
+				.ThenBy(backup => backup.BackupName, StringComparer.OrdinalIgnoreCase)];
 		}
 
 		private static void PopulateBackupListView(

@@ -15,7 +15,7 @@ namespace SecureServerBackup.Util
 			if (form == null) return;
 
 			// Use the explicit owner if given, otherwise the form's Owner property.
-			owner = owner ?? form.Owner!;
+			owner = owner ?? form.Owner;
 
 			Rectangle area;
 			if (owner != null && owner.WindowState != FormWindowState.Minimized && owner.Visible)

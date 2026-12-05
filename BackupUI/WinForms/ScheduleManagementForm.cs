@@ -140,9 +140,10 @@ namespace SecureServerBackup.WinForms
 				$"You can edit the next run for '{job.Name}'.{Environment.NewLine}{Environment.NewLine}This is a one time change only. After this edited next run is used, the job will return to its normal schedule.{Environment.NewLine}{Environment.NewLine}Current next run: {currentNextRun:yyyy-MM-dd hh:mm tt}{Environment.NewLine}Latest allowed value: {latestAllowedRun.Value:yyyy-MM-dd hh:mm tt}",
 					"Edit Next Run");
 
-				using var form = new NextRunTimeEditForm(job, currentNextRun, latestAllowedRun.Value);
-				SecureServerBackup.Util.Util.CenterForm(form, this);
-				if (form.ShowDialog(this) != DialogResult.OK)
+			using var form = new NextRunTimeEditForm(job, currentNextRun, latestAllowedRun.Value);
+			this.Owner = this.ParentForm;
+			Util.Util.CenterForm(form);
+			if (form.ShowDialog(this) != DialogResult.OK)
 			{
 				return;
 			}
@@ -200,7 +201,8 @@ namespace SecureServerBackup.WinForms
 			}
 
 			using var form = new BackupNewEditForm(job);
-			SecureServerBackup.Util.Util.CenterForm(form, this);
+			this.Owner = this.ParentForm;
+			Util.Util.CenterForm(form);
 			if (form.ShowDialog(this) == DialogResult.OK)
 			{
 				LoadJobs();
@@ -314,7 +316,8 @@ namespace SecureServerBackup.WinForms
 					try
 					{
 						using var form = new ServiceManagementForm();
-						SecureServerBackup.Util.Util.CenterForm(form, this);
+						this.Owner = this.ParentForm;
+						Util.Util.CenterForm(form);
 						form.ShowDialog(this);
 					}
 					catch (Exception ex)

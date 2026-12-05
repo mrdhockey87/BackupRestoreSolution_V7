@@ -115,7 +115,7 @@ namespace SecureServerBackup.Services
 				else if (owner is not null)
 				{
 					// If owner is not a Form but implements IWin32Window, try to center anyway
-					SecureServerBackup.Util.Util.CenterForm(dialog, null);
+					SecureServerBackup.Util.Util.CenterForm(dialog, dialog.Owner);
 				}
 
 				if (owner is not null)

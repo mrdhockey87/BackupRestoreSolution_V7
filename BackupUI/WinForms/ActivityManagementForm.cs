@@ -233,7 +233,8 @@ namespace SecureServerBackup.WinForms
 			try
 			{
 				using var detailForm = new ActivityDetailForm(jobName);
-				SecureServerBackup.Util.Util.CenterForm(detailForm, this);
+				detailForm.Owner = this.ParentForm;
+				Util.Util.CenterForm(detailForm);
 				detailForm.ShowDialog(this);
 			}
 			catch (Exception ex)

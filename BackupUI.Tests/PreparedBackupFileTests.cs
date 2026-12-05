@@ -3,7 +3,7 @@ using System.IO;
 using SecureServerBackup.Services;
 using Xunit;
 
-using BackupWindowNew = SecureServerBackup.WinForms.BackupNewForm;
+using BackupWindowNew = SecureServerBackup.WinForms.BackupNewEditForm;
 
 namespace SecureServerBackup.Tests;
 
