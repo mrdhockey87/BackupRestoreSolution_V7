@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.62";
+        private static readonly string version_fallback_number = "7.4.13.63";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,7 +68,11 @@ namespace SecureServerBackup
 
 /*  
  *  
- *  Version 7.4.13.62 Fix errors that occured when the center form was called from a subform. The center form now checks for the top level parent form and centers on that instead of the immediate parent. This fixes issues where forms would appear off screen or in unexpected locations when opened from nested forms
+ *  Version 7.4.13.63 Changed the full backup retention control to a 1 through 7 dropdown and saved the selected value
+ *                    to the backup job. mdail 12/6/2026
+ *  Version 7.4.13.62 Fix errors that occured when the center form was called from a subform. The center form now checks
+ *                    for the top level parent form and centers on that instead of the immediate parent. This fixes 
+ *                    issues where forms would appear off screen or in unexpected locations when opened from nested forms
  *                    I had to set the owner of the for to center to the subforms .ParentForm. ALso I finally deleted
  *                    the BackupNewForm which I replaced with the BackupNewEditForm. Also edited test the were for the old
  *                    form to use the new version. mdail 12/5/2026

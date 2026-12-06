@@ -35,41 +35,10 @@ namespace SecureServerBackup.WinForms
 			nextButton = new Button();
 			cancelButton = new Button();
 			pnlLoading = new Panel();
-			txtLoadingStatus = new Label();
 			pbLoading = new ProgressBar();
+			txtLoadingStatus = new Label();
 			pnlLoading.SuspendLayout();
 			SuspendLayout();
-			// 
-			// pnlLoading
-			// 
-			pnlLoading.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-			pnlLoading.BackColor = Color.White;
-			pnlLoading.Controls.Add(pbLoading);
-			pnlLoading.Controls.Add(txtLoadingStatus);
-			pnlLoading.Location = new Point(14, 70);
-			pnlLoading.Name = "pnlLoading";
-			pnlLoading.Size = new Size(630, 208);
-			pnlLoading.TabIndex = 5;
-			pnlLoading.Visible = false;
-			// 
-			// txtLoadingStatus
-			// 
-			txtLoadingStatus.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-			txtLoadingStatus.Location = new Point(10, 60);
-			txtLoadingStatus.Name = "txtLoadingStatus";
-			txtLoadingStatus.Size = new Size(610, 23);
-			txtLoadingStatus.TabIndex = 0;
-			txtLoadingStatus.Text = "Loading restore points…";
-			txtLoadingStatus.TextAlign = ContentAlignment.MiddleCenter;
-			// 
-			// pbLoading
-			// 
-			pbLoading.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-			pbLoading.Location = new Point(10, 90);
-			pbLoading.Name = "pbLoading";
-			pbLoading.Size = new Size(610, 23);
-			pbLoading.Style = ProgressBarStyle.Marquee;
-			pbLoading.TabIndex = 1;
 			// 
 			// summaryLabel
 			// 
@@ -100,7 +69,7 @@ namespace SecureServerBackup.WinForms
 			// nextButton
 			// 
 			nextButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-			nextButton.Location = new Point(472, 346);
+			nextButton.Location = new Point(472, 356);
 			nextButton.Name = "nextButton";
 			nextButton.Size = new Size(84, 27);
 			nextButton.TabIndex = 3;
@@ -112,12 +81,43 @@ namespace SecureServerBackup.WinForms
 			// 
 			cancelButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
 			cancelButton.DialogResult = DialogResult.Cancel;
-			cancelButton.Location = new Point(560, 346);
+			cancelButton.Location = new Point(560, 356);
 			cancelButton.Name = "cancelButton";
 			cancelButton.Size = new Size(84, 27);
 			cancelButton.TabIndex = 4;
 			cancelButton.Text = "Cancel";
 			cancelButton.UseVisualStyleBackColor = true;
+			// 
+			// pnlLoading
+			// 
+			pnlLoading.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+			pnlLoading.BackColor = Color.White;
+			pnlLoading.Controls.Add(pbLoading);
+			pnlLoading.Controls.Add(txtLoadingStatus);
+			pnlLoading.Location = new Point(14, 70);
+			pnlLoading.Name = "pnlLoading";
+			pnlLoading.Size = new Size(630, 218);
+			pnlLoading.TabIndex = 5;
+			pnlLoading.Visible = false;
+			// 
+			// pbLoading
+			// 
+			pbLoading.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+			pbLoading.Location = new Point(10, 90);
+			pbLoading.Name = "pbLoading";
+			pbLoading.Size = new Size(610, 23);
+			pbLoading.Style = ProgressBarStyle.Marquee;
+			pbLoading.TabIndex = 1;
+			// 
+			// txtLoadingStatus
+			// 
+			txtLoadingStatus.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+			txtLoadingStatus.Location = new Point(10, 60);
+			txtLoadingStatus.Name = "txtLoadingStatus";
+			txtLoadingStatus.Size = new Size(610, 23);
+			txtLoadingStatus.TabIndex = 0;
+			txtLoadingStatus.Text = "Loading restore points…";
+			txtLoadingStatus.TextAlign = ContentAlignment.MiddleCenter;
 			// 
 			// RestorePointSelectionForm
 			// 
@@ -126,7 +126,7 @@ namespace SecureServerBackup.WinForms
 			AutoScaleMode = AutoScaleMode.Font;
 			BackColor = Color.White;
 			CancelButton = cancelButton;
-			ClientSize = new Size(665, 387);
+			ClientSize = new Size(665, 397);
 			Controls.Add(pnlLoading);
 			Controls.Add(cancelButton);
 			Controls.Add(nextButton);

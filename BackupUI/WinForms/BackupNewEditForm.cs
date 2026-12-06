@@ -25,6 +25,7 @@ namespace SecureServerBackup.WinForms
 	public partial class BackupNewEditForm : Form
 	{
 		private const int MaxRetentionValue = 30;
+		private const int MaxFullRetentionValue = 7;
 
 		private readonly List<DriveTreeItem> driveItems = new();
 		private readonly JobManager jobManager = new();
@@ -131,6 +132,7 @@ namespace SecureServerBackup.WinForms
 
 		private void PopulateStaticCombos()
 		{
+			PopulateNumberCombo(cmbFullRetention, 1, MaxFullRetentionValue, 7);
 			PopulateNumberCombo(cmbSelectedRetention, 1, MaxRetentionValue, 7);
 			PopulateNumberCombo(cmbCloneRetention, 1, MaxRetentionValue, 7);
 
@@ -304,7 +306,7 @@ namespace SecureServerBackup.WinForms
 
 				chkCompress.Checked = job.CompressData;
 				chkVerify.Checked = job.VerifyAfterBackup;
-				txtRetainCount.Text = job.RetainFullBackupCount.ToString();
+				cmbFullRetention.Text = Math.Clamp(job.RetainFullBackupCount, 1, MaxFullRetentionValue).ToString();
 				cmbSelectedRetention.Text = Math.Clamp(job.SelectedFilesRetentionCount, 1, MaxRetentionValue).ToString();
 				cmbCloneRetention.Text = Math.Clamp(job.CloneRetentionCount, 1, MaxRetentionValue).ToString();
 
@@ -1481,6 +1483,12 @@ namespace SecureServerBackup.WinForms
 				return false;
 			}
 
+			if (rbFullBackup.Checked && !IsRetentionValid(cmbFullRetention.Text, MaxFullRetentionValue))
+			{
+				ShowWarning("Please select a full backup retention value between 1 and 7 versions.", "Validation Error");
+				return false;
+			}
+
 			if (rbSelectedFiles.Checked && !IsRetentionValid(cmbSelectedRetention.Text))
 			{
 				ShowWarning("Please enter a Selected Files retention value between 1 and 30 versions.", "Validation Error");
@@ -1524,8 +1532,8 @@ namespace SecureServerBackup.WinForms
 				: null;
 		}
 
-		private static bool IsRetentionValid(string? text) =>
-			int.TryParse(text?.Trim(), out int value) && value >= 1 && value <= MaxRetentionValue;
+		private static bool IsRetentionValid(string? text, int maxValue = MaxRetentionValue) =>
+			int.TryParse(text?.Trim(), out int value) && value >= 1 && value <= maxValue;
 
 		private BackupJob CreateJobFromInput()
 		{
@@ -1545,7 +1553,7 @@ namespace SecureServerBackup.WinForms
 				VerifyAfterBackup = chkVerify.Checked,
 				EncryptBackup = chkEncryptBackup.Checked,
 				ProtectedEncryptionPassword = chkEncryptBackup.Checked ? GetEnteredEncryptionPassword() : string.Empty,
-				RetainFullBackupCount = int.TryParse(txtRetainCount.Text, out int retain) ? Math.Max(1, retain) : 1,
+				RetainFullBackupCount = int.TryParse(cmbFullRetention.Text, out int retain) ? Math.Clamp(retain, 1, MaxFullRetentionValue) : 1,
 				SelectedFilesRetentionCount = int.TryParse(cmbSelectedRetention.Text, out int selRet) ? Math.Clamp(selRet, 1, MaxRetentionValue) : 7,
 				CloneRetentionCount = int.TryParse(cmbCloneRetention.Text, out int cloneRet) ? Math.Clamp(cloneRet, 1, MaxRetentionValue) : 7,
 				RenameHyperVSystem = renameHyperVSystem,
