@@ -28,6 +28,8 @@ namespace SecureServerBackup.WinForms
 		public MountBackupTabForm()
 		{
 			InitializeComponent();
+			this.TopLevel = false;
+			this.FormBorderStyle = FormBorderStyle.None;
 			ConfigureAvailableBackupsGrid();
 			ConfigureMountedBackupsGrid();
 			LoadAvailableBackups();

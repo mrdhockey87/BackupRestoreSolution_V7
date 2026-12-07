@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.71";
+        private static readonly string version_fallback_number = "7.4.13.72";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,8 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.13.72 Start adding BackupTabForm and JobsControl, to replace the BackupTab and JobsPanel so I 
+ *                    can have better control of how it looks as I don't like it currently. mdail 12/7/2026
  *  Version 7.4.13.71 Removed BackupLogger entries for the TempCleanup, those that were errors are now debug
  *                    writeline entries as that was not a log the user needed. mdail 12/7/2026
  *  Version 7.4.13.70 Standardized SSB verification staging and mount work under Windows Temp. mdail 12/6/2026

@@ -82,7 +82,7 @@ namespace SecureServerBackup.WinForms
 			}
 		}
 
-		private Control CreateBackupJobCard(BackupJob job)
+		private Panel CreateBackupJobCard(BackupJob job)
 		{
 			var card = new Panel
 			{
@@ -94,18 +94,6 @@ namespace SecureServerBackup.WinForms
 				Padding = new Padding(14),
 				Tag = BackupJobCardTag
 			};
-			/*
-			card.Paint += (sender, e) =>
-			{
-				// Draw border around the card
-				if (card.Width > 0 && card.Height > 0)
-				{
-					using (var pen = new Pen(WinFormsThemeManager.CardBorderColor, 1f))
-					{
-						e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1);
-					}
-				}
-			};*/
 
 			var root = new TableLayoutPanel
 			{
