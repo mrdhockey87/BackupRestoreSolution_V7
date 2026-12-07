@@ -69,7 +69,7 @@ namespace SecureServerBackup.WinForms
 			// nextButton
 			// 
 			nextButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-			nextButton.Location = new Point(472, 356);
+			nextButton.Location = new Point(472, 390);
 			nextButton.Name = "nextButton";
 			nextButton.Size = new Size(84, 27);
 			nextButton.TabIndex = 3;
@@ -81,7 +81,7 @@ namespace SecureServerBackup.WinForms
 			// 
 			cancelButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
 			cancelButton.DialogResult = DialogResult.Cancel;
-			cancelButton.Location = new Point(560, 356);
+			cancelButton.Location = new Point(560, 390);
 			cancelButton.Name = "cancelButton";
 			cancelButton.Size = new Size(84, 27);
 			cancelButton.TabIndex = 4;
@@ -96,7 +96,7 @@ namespace SecureServerBackup.WinForms
 			pnlLoading.Controls.Add(txtLoadingStatus);
 			pnlLoading.Location = new Point(14, 70);
 			pnlLoading.Name = "pnlLoading";
-			pnlLoading.Size = new Size(630, 218);
+			pnlLoading.Size = new Size(630, 252);
 			pnlLoading.TabIndex = 5;
 			pnlLoading.Visible = false;
 			// 
@@ -126,7 +126,7 @@ namespace SecureServerBackup.WinForms
 			AutoScaleMode = AutoScaleMode.Font;
 			BackColor = Color.White;
 			CancelButton = cancelButton;
-			ClientSize = new Size(665, 397);
+			ClientSize = new Size(665, 431);
 			Controls.Add(pnlLoading);
 			Controls.Add(cancelButton);
 			Controls.Add(nextButton);

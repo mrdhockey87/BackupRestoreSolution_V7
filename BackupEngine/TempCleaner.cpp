@@ -8,6 +8,9 @@
 #include <system_error>
 #include <thread>
 #include <vector>
+#include <wimgapi.h>
+
+#pragma comment(lib, "wimgapi.lib")
 
 #define BACKUPENGINE_API extern "C" __declspec(dllexport)
 
@@ -42,18 +45,25 @@ namespace {
         return fs::path(L"\\\\?\\" + s);
     }
 
-    // Removes one file, link, or empty directory. Clears the read-only bit only if the first try fails.
+    // Removes one file, link, or empty directory. Locked files are retried, then queued for reboot deletion.
     void RemoveEntry(const fs::path& p, std::error_code& ec)
     {
         try {
-            fs::remove(p, ec);
-            if (ec) {
+            constexpr int kRemoveAttempts = 20;
+            for (int attempt = 0; attempt < kRemoveAttempts; ++attempt) {
+                ec.clear();
+                fs::remove(p, ec);
+                if (!ec || !fs::exists(p, ec)) {
+                    return;
+                }
+
                 std::error_code permEc;
                 fs::permissions(p, fs::perms::owner_write, fs::perm_options::add, permEc);
-                if (!permEc) {
-                    ec.clear();
-                    fs::remove(p, ec);
-                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            }
+
+            if (MoveFileExW(p.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT) != FALSE) {
+                ec.clear();
             }
         }
         catch (...) {
@@ -69,6 +79,18 @@ namespace {
     void DeleteTree(const fs::path& dir)
     {
         try {
+            if (_wcsicmp(dir.filename().c_str(), L"SSB") == 0) {
+                std::error_code mountEc;
+                fs::directory_iterator mountIt(dir, fs::directory_options::skip_permission_denied, mountEc), mountEnd;
+                for (; !mountEc && mountIt != mountEnd; mountIt.increment(mountEc)) {
+                    std::error_code statusEc;
+                    fs::file_status status = mountIt->symlink_status(statusEc);
+                    if (!statusEc && fs::is_directory(status) && !IsReparsePoint(mountIt->path())) {
+                        WIMUnmountImage(mountIt->path().c_str(), nullptr, 0, 0);
+                    }
+                }
+            }
+
             std::error_code ec;
             fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
 

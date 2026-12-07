@@ -60,7 +60,7 @@ namespace SecureServerBackup.Helpers
 						{
 							Owner = owner
 						};
-
+						Util.Util.CenterForm(imageDialog, imageDialog.ParentForm);
 						if (imageDialog.ShowDialog(owner) != DialogResult.OK)
 						{
 							return;
@@ -70,6 +70,7 @@ namespace SecureServerBackup.Helpers
 					}
 
 					var progressWindow = new MountProgressForm(owner,$"Verify Backup");
+					Util.Util.CenterForm(progressWindow, progressWindow.ParentForm);
 
 					progressWindow.SetBackupName($"Verifying {backup.BackupName}");
 					progressWindow.SetStatus("Preparing verification...", -1);

@@ -216,6 +216,34 @@ public sealed class TempDirectoryTrackerTests
 	}
 
 	[Fact]
+	public void ScanForCleanupCandidates_SkipsTopLevelDirectoryWithActiveDescendant()
+	{
+		TempDirectoryTracker.Clear();
+		string topLevelPath = Path.Combine(Path.GetTempPath(), "SecureServerBackup");
+		string activePath = Path.Combine(topLevelPath, "SSB", Guid.NewGuid().ToString("N"));
+		Directory.CreateDirectory(activePath);
+
+		TempDirectoryTracker.RegisterDirectory(activePath, Guid.NewGuid().ToString("N"));
+
+		try
+		{
+			var candidates = TempDirectoryTracker.ScanForCleanupCandidates();
+
+			Assert.DoesNotContain(candidates, c => c.FullPath.Equals(topLevelPath, StringComparison.OrdinalIgnoreCase));
+		}
+		finally
+		{
+			TempDirectoryTracker.UnregisterDirectory(activePath);
+			Directory.Delete(activePath, recursive: true);
+			string ssbPath = Path.Combine(topLevelPath, "SSB");
+			if (Directory.Exists(ssbPath) && Directory.GetFileSystemEntries(ssbPath).Length == 0)
+			{
+				Directory.Delete(ssbPath);
+			}
+		}
+	}
+
+	[Fact]
 	public void GetCleanupCandidatesOlderThan_FiltersBeforeMinAge()
 	{
 		// Arrange

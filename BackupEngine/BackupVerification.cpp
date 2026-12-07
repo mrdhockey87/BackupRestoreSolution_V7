@@ -129,12 +129,14 @@ namespace {
     }
 
     std::wstring GetTempRoot() {
-        wchar_t tempPath[MAX_PATH] = {};
-        if (GetTempPathW(MAX_PATH, tempPath) > 0) {
-            return tempPath;
+        wchar_t windowsDirectory[MAX_PATH] = {};
+        UINT length = GetWindowsDirectoryW(windowsDirectory, ARRAYSIZE(windowsDirectory));
+        if (length > 0 && length < ARRAYSIZE(windowsDirectory)) {
+            return (fs::path(windowsDirectory) / L"Temp").wstring() + L"\\";
         }
 
-        return L"C:\\Windows\\Temp\\";
+        wchar_t tempPath[MAX_PATH] = {};
+        return GetTempPathW(MAX_PATH, tempPath) > 0 ? std::wstring(tempPath) : L"C:\\Windows\\Temp\\";
     }
 
     std::wstring CreateSSBWorkRoot(int imageIndex) {
@@ -192,16 +194,19 @@ namespace {
             return backupPath;
         }
 
-        fs::path stagingDir = fs::path(GetTempRoot()) / L"SecureServerBackupService" / L"SSBStaging";
+        std::wstringstream stagingName;
+        stagingName << GetCurrentProcessId() << L"_" << GetTickCount64() << L"_" << sourcePath.stem().wstring();
+        fs::path stagingDir = fs::path(GetTempRoot()) / L"SecureServerBackupService" / L"SSBStaging" / stagingName.str();
         std::error_code ec;
         fs::create_directories(stagingDir, ec);
         if (ec) {
             return L"";
         }
 
-        fs::path stagedPath = stagingDir / (sourcePath.stem().wstring() + L".wim");
-        fs::copy_file(sourcePath, stagedPath, fs::copy_options::overwrite_existing, ec);
+        fs::path stagedPath = stagingDir / L"backup.wim";
+        fs::copy_file(sourcePath, stagedPath, fs::copy_options::none, ec);
         if (ec) {
+            fs::remove_all(stagingDir, ec);
             return L"";
         }
 
@@ -248,9 +253,88 @@ namespace {
     }
 
     bool RemoveDirectoryTree(const std::wstring& path) {
-        std::error_code ec;
-        fs::remove_all(path, ec);
-        return !ec;
+        constexpr int kCleanupAttempts = 20;
+        constexpr DWORD kCleanupDelayMs = 100;
+
+        for (int attempt = 0; attempt < kCleanupAttempts; ++attempt) {
+            std::error_code ec;
+            fs::remove_all(path, ec);
+            if (!ec || !fs::exists(path, ec)) {
+                return true;
+            }
+            Sleep(kCleanupDelayMs);
+        }
+
+        return false;
+    }
+
+    bool RemoveFileWithRetry(const fs::path& path) {
+        constexpr int kCleanupAttempts = 20;
+        constexpr DWORD kCleanupDelayMs = 100;
+
+        for (int attempt = 0; attempt < kCleanupAttempts; ++attempt) {
+            std::error_code ec;
+            fs::remove(path, ec);
+            if (!ec || !fs::exists(path, ec)) {
+                return true;
+            }
+            Sleep(kCleanupDelayMs);
+        }
+
+        std::wstring longPath = path.wstring();
+        if (MoveFileExW(longPath.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT) != FALSE) {
+            return true;
+        }
+
+        return false;
+    }
+
+    void RemoveEmptyParents(const fs::path& path, int maxDepth = 2) {
+        fs::path current = path;
+        for (int depth = 0; depth < maxDepth && !current.empty(); ++depth) {
+            std::error_code ec;
+            if (fs::exists(current, ec)) {
+                if (!fs::is_empty(current, ec) || fs::remove(current, ec)) {
+                    ec.clear();
+                }
+
+                if (fs::exists(current, ec)) {
+                    MoveFileExW(current.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+                }
+            }
+
+            current = current.parent_path();
+        }
+    }
+
+    void CleanupSSBArtifacts(
+        const std::wstring& workRoot,
+        const std::wstring& stagedSource,
+        bool stagedCleanup,
+        bool imageMounted) {
+        if (imageMounted) {
+            constexpr int kUnmountAttempts = 20;
+            constexpr DWORD kUnmountDelayMs = 100;
+            for (int attempt = 0; attempt < kUnmountAttempts; ++attempt) {
+                HRESULT hr = SSBUnmountImage(workRoot.c_str(), SSB_DISCARD_IMAGE, nullptr, nullptr, nullptr);
+                if (SUCCEEDED(hr)) {
+                    break;
+                }
+                Sleep(kUnmountDelayMs);
+            }
+        }
+
+        RemoveDirectoryTree(workRoot);
+
+        if (stagedCleanup && !stagedSource.empty()) {
+            fs::path stagedPath(stagedSource);
+            RemoveFileWithRetry(stagedPath);
+            fs::path operationDirectory = stagedPath.parent_path();
+            RemoveEmptyParents(operationDirectory, 3);
+        }
+
+        fs::path workParent = fs::path(workRoot).parent_path();
+        RemoveEmptyParents(workParent, 2);
     }
 
     void WriteMessageBuffer(wchar_t* buffer, int bufferSize, const std::wstring& message) {
@@ -297,9 +381,7 @@ extern "C" {
         std::error_code ec;
         fs::create_directories(workRoot, ec);
         if (ec) {
-            if (stagedCleanup) {
-                fs::remove(SSBSource, ec);
-            }
+            CleanupSSBArtifacts(workRoot, SSBSource, stagedCleanup, false);
             SetLastErrorMessage(L"Failed to create SSB work directory");
             WriteMessageBuffer(healthMessage, healthMessageSize, L"Failed to create SSB work directory");
             return -3;
@@ -310,10 +392,7 @@ extern "C" {
             std::wstring message = L"SSBInitialize failed. " + GetSSBErrorMessage(hr);
             SetLastErrorMessage(message);
             WriteMessageBuffer(healthMessage, healthMessageSize, message);
-            RemoveDirectoryTree(workRoot);
-            if (stagedCleanup) {
-                fs::remove(SSBSource, ec);
-            }
+            CleanupSSBArtifacts(workRoot, SSBSource, stagedCleanup, false);
             return -4;
         }
 
@@ -336,10 +415,7 @@ extern "C" {
             std::wstring message = L"SSBMountImage failed. " + GetSSBErrorMessage(hr);
             SetLastErrorMessage(message);
             WriteMessageBuffer(healthMessage, healthMessageSize, message);
-            RemoveDirectoryTree(workRoot);
-            if (stagedCleanup) {
-                fs::remove(SSBSource, ec);
-            }
+            CleanupSSBArtifacts(workRoot, SSBSource, stagedCleanup, false);
             return -5;
         }
 
@@ -353,11 +429,7 @@ extern "C" {
             // SSBOpenSession requires a Windows directory and always fails with 0x80070003
             // on data drives. Archive integrity was already verified, so skip the
             // component-store health check and report healthy.
-            SSBUnmountImage(workRoot.c_str(), SSB_DISCARD_IMAGE, nullptr, nullptr, nullptr);
-            RemoveDirectoryTree(workRoot);
-            if (stagedCleanup) {
-                fs::remove(SSBSource, ec);
-            }
+            CleanupSSBArtifacts(workRoot, SSBSource, stagedCleanup, true);
             WriteMessageBuffer(healthMessage, healthMessageSize,
                 L"SSB component-store check skipped: no Windows installation in image (data drive backup). Archive integrity verified.");
             return 0;
@@ -368,11 +440,7 @@ extern "C" {
         SSBSession session = SSB_SESSION_DEFAULT;
         hr = SSBOpenSession(workRoot.c_str(), windowsDirectoryArg, systemDriveArg, &session);
         if (FAILED(hr)) {
-            SSBUnmountImage(workRoot.c_str(), SSB_DISCARD_IMAGE, nullptr, nullptr, nullptr);
-            RemoveDirectoryTree(workRoot);
-            if (stagedCleanup) {
-                fs::remove(SSBSource, ec);
-            }
+            CleanupSSBArtifacts(workRoot, SSBSource, stagedCleanup, true);
 
             std::wstring message = L"SSBOpenSession failed. " + GetSSBErrorMessage(hr);
             message += L" WindowsDirectory=" + windowsDirectory;
@@ -390,11 +458,7 @@ extern "C" {
         hr = SSBCheckImageHealth(session, scanImage ? TRUE : FALSE, nullptr, nullptr, nullptr, &healthState);
 
         SSBCloseSession(session);
-        SSBUnmountImage(workRoot.c_str(), SSB_DISCARD_IMAGE, nullptr, nullptr, nullptr);
-        RemoveDirectoryTree(workRoot);
-        if (stagedCleanup) {
-            fs::remove(SSBSource, ec);
-        }
+        CleanupSSBArtifacts(workRoot, SSBSource, stagedCleanup, true);
 
         if (FAILED(hr)) {
             std::wstring message = L"SSBCheckImageHealth failed. " + GetSSBErrorMessage(hr);
@@ -446,9 +510,7 @@ extern "C" {
         std::error_code ec;
         fs::create_directories(workRoot, ec);
         if (ec) {
-            if (stagedCleanup) {
-                fs::remove(SSBSource, ec);
-            }
+            CleanupSSBArtifacts(workRoot, SSBSource, stagedCleanup, false);
             SetLastErrorMessage(L"Failed to create SSB work directory");
             WriteMessageBuffer(healthMessage, healthMessageSize, L"Failed to create SSB work directory");
             return -3;
@@ -459,10 +521,7 @@ extern "C" {
             std::wstring message = L"SSBInitialize failed. " + GetSSBErrorMessage(hr);
             SetLastErrorMessage(message);
             WriteMessageBuffer(healthMessage, healthMessageSize, message);
-            RemoveDirectoryTree(workRoot);
-            if (stagedCleanup) {
-                fs::remove(SSBSource, ec);
-            }
+            CleanupSSBArtifacts(workRoot, SSBSource, stagedCleanup, false);
             return -4;
         }
 
@@ -485,10 +544,7 @@ extern "C" {
             std::wstring message = L"SSBMountImage failed. " + GetSSBErrorMessage(hr);
             SetLastErrorMessage(message);
             WriteMessageBuffer(healthMessage, healthMessageSize, message);
-            RemoveDirectoryTree(workRoot);
-            if (stagedCleanup) {
-                fs::remove(SSBSource, ec);
-            }
+            CleanupSSBArtifacts(workRoot, SSBSource, stagedCleanup, false);
             return -5;
         }
 
@@ -501,11 +557,7 @@ extern "C" {
             // No Windows installation in this image (data drive, non-OS volume).
             // SSBOpenSession requires a Windows directory and always fails with 0x80070003
             // on data drives. Nothing to repair on a non-OS volume.
-            SSBUnmountImage(workRoot.c_str(), SSB_DISCARD_IMAGE, nullptr, nullptr, nullptr);
-            RemoveDirectoryTree(workRoot);
-            if (stagedCleanup) {
-                fs::remove(SSBSource, ec);
-            }
+            CleanupSSBArtifacts(workRoot, SSBSource, stagedCleanup, true);
             WriteMessageBuffer(healthMessage, healthMessageSize,
                 L"SSB component-store repair skipped: no Windows installation in image (data drive backup).");
             return 0;
@@ -516,11 +568,7 @@ extern "C" {
         SSBSession session = SSB_SESSION_DEFAULT;
         hr = SSBOpenSession(workRoot.c_str(), windowsDirectoryArg, systemDriveArg, &session);
         if (FAILED(hr)) {
-            SSBUnmountImage(workRoot.c_str(), SSB_DISCARD_IMAGE, nullptr, nullptr, nullptr);
-            RemoveDirectoryTree(workRoot);
-            if (stagedCleanup) {
-                fs::remove(SSBSource, ec);
-            }
+            CleanupSSBArtifacts(workRoot, SSBSource, stagedCleanup, true);
 
             std::wstring message = L"SSBOpenSession failed. " + GetSSBErrorMessage(hr);
             message += L" WindowsDirectory=" + windowsDirectory;
@@ -534,11 +582,7 @@ extern "C" {
         hr = SSBCheckImageHealth(session, TRUE, nullptr, nullptr, nullptr, &healthState);
         if (FAILED(hr)) {
             SSBCloseSession(session);
-            SSBUnmountImage(workRoot.c_str(), SSB_DISCARD_IMAGE, nullptr, nullptr, nullptr);
-            RemoveDirectoryTree(workRoot);
-            if (stagedCleanup) {
-                fs::remove(SSBSource, ec);
-            }
+            CleanupSSBArtifacts(workRoot, SSBSource, stagedCleanup, true);
 
             std::wstring message = L"Initial SSBCheckImageHealth failed. " + GetSSBErrorMessage(hr);
             SetLastErrorMessage(message);
@@ -548,11 +592,7 @@ extern "C" {
 
         if (healthState == SSBImageNonRepairable) {
             SSBCloseSession(session);
-            SSBUnmountImage(workRoot.c_str(), SSB_DISCARD_IMAGE, nullptr, nullptr, nullptr);
-            RemoveDirectoryTree(workRoot);
-            if (stagedCleanup) {
-                fs::remove(SSBSource, ec);
-            }
+            CleanupSSBArtifacts(workRoot, SSBSource, stagedCleanup, true);
 
             std::wstring message = L"Image is non-repairable.";
             SetLastErrorMessage(message);
@@ -562,11 +602,7 @@ extern "C" {
 
         if (healthState == SSBImageHealthy) {
             SSBCloseSession(session);
-            SSBUnmountImage(workRoot.c_str(), SSB_DISCARD_IMAGE, nullptr, nullptr, nullptr);
-            RemoveDirectoryTree(workRoot);
-            if (stagedCleanup) {
-                fs::remove(SSBSource, ec);
-            }
+            CleanupSSBArtifacts(workRoot, SSBSource, stagedCleanup, true);
 
             WriteMessageBuffer(healthMessage, healthMessageSize, L"Image is already healthy.");
             return 0;
@@ -589,11 +625,7 @@ extern "C" {
         HRESULT verifyHr = SSBCheckImageHealth(session, TRUE, nullptr, nullptr, nullptr, &postRepairState);
 
         SSBCloseSession(session);
-        SSBUnmountImage(workRoot.c_str(), SSB_DISCARD_IMAGE, nullptr, nullptr, nullptr);
-        RemoveDirectoryTree(workRoot);
-        if (stagedCleanup) {
-            fs::remove(SSBSource, ec);
-        }
+        CleanupSSBArtifacts(workRoot, SSBSource, stagedCleanup, true);
 
         if (FAILED(hr)) {
             std::wstring message = L"SSBRestoreImageHealth failed. " + GetSSBErrorMessage(hr);

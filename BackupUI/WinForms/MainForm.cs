@@ -260,6 +260,7 @@ namespace SecureServerBackup.WinForms
 		private void EditBackupJob(BackupJob job)
 		{
 			using var form = new BackupNewEditForm(job);
+			Util.Util.CenterForm(form, this);
 			form.ShowDialog(this);
 			LoadBackupJobs();
 			LoadVerifyBackups();
@@ -977,40 +978,6 @@ namespace SecureServerBackup.WinForms
 			}
 			VerifyBackupHelper vh = new VerifyBackupHelper(backup);
 			await vh.VerifyBackup(this, verifyStatusLabel);
-			/*
-			PreparedBackupFile? preparedBackup = null;
-
-			try
-			{
-				verifyStatusLabel.Text = $"Preparing {backup.BackupName} for verify...";
-				preparedBackup = EncryptedBackupFileService.PrepareForReadForWinForms(this, backup.BackupPath, backup.BackupName, backup.ProtectedEncryptionPassword);
-				(bool success, string message) = await BackupValidator.ValidateBackupAsync(preparedBackup.WorkingPath, $"{backup.BackupName} [Verify]", backupSucceeded: true);
-
-				verifyStatusLabel.Text = success
-					? $"Verify completed successfully for {backup.BackupName}."
-					: $"Verify failed for {backup.BackupName}.";
-
-				if (success)
-				{
-					CustomDialogService.ShowSuccess(this, message, "Verify Complete");
-					return;
-				}
-
-				CustomDialogService.ShowError(this, message, "Verify Failed");
-			}
-			catch (OperationCanceledException)
-			{
-				verifyStatusLabel.Text = "Verify cancelled.";
-			}
-			catch (Exception ex)
-			{
-				verifyStatusLabel.Text = $"Verify failed for {backup.BackupName}.";
-				CustomDialogService.ShowError(this, $"Failed to verify backup:{Environment.NewLine}{ex.Message}", "Verify Failed");
-			}
-			finally
-			{
-				preparedBackup?.Dispose();
-			}*/
 		}
 
 		private Button CreateHeaderActionButton(string text, EventHandler onClick, int width)

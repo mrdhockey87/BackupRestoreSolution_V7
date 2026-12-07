@@ -46,6 +46,14 @@ namespace SecureServerBackup.Services
 
 	public static class EncryptedBackupFileService
 	{
+		public static bool HasBackupArchive(string destinationPath, string backupName)
+		{
+			ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
+			ArgumentException.ThrowIfNullOrWhiteSpace(backupName);
+
+			return File.Exists(Path.Combine(destinationPath, $"{backupName}.ssb"));
+		}
+
 		public static PreparedBackupFile PrepareForRead(Form? owner, string backupPath, string backupName, string? protectedPassword = null)
 		{
 			/*

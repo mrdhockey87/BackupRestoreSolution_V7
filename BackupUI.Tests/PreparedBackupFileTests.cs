@@ -3,8 +3,6 @@ using System.IO;
 using SecureServerBackup.Services;
 using Xunit;
 
-using BackupWindowNew = SecureServerBackup.WinForms.BackupNewEditForm;
-
 namespace SecureServerBackup.Tests;
 
 public sealed class PreparedBackupFileTests : IDisposable
@@ -41,9 +39,7 @@ public sealed class PreparedBackupFileTests : IDisposable
         string path = Path.Combine(_tempDirectory, "existing.ssb");
         File.WriteAllText(path, "content");
 
-        bool result = typeof(BackupWindowNew)
-            .GetMethod("HasBackupArchive", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-            .Invoke(null, [ _tempDirectory, "existing" ]) as bool? ?? false;
+        bool result = EncryptedBackupFileService.HasBackupArchive(_tempDirectory, "existing");
 
         Assert.True(result);
     }
@@ -51,9 +47,7 @@ public sealed class PreparedBackupFileTests : IDisposable
     [Fact]
     public void HasBackupArchive_WhenArchiveIsMissing_ReturnsFalse()
     {
-        bool result = typeof(BackupWindowNew)
-            .GetMethod("HasBackupArchive", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-            .Invoke(null, [ _tempDirectory, "missing" ]) as bool? ?? false;
+        bool result = EncryptedBackupFileService.HasBackupArchive(_tempDirectory, "missing");
 
         Assert.False(result);
     }

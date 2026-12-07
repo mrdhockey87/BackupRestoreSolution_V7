@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using SecureServerBackup.Enums;
 using SecureServerBackupCommon;
+using SecureServerBackup.Helpers;
 using SecureServerBackup.Models;
 using SecureServerBackup.WinForms;
 using Xunit;
@@ -49,7 +50,7 @@ public sealed class BackupWindowNewTreeTests : IDisposable
             ItemType = DriveTreeItemType.Volume
         };
 
-        List<DriveTreeItem> children = BackupWindowNew.BuildDirectoryChildItems(parentItem, _tempDirectory);
+        List<DriveTreeItem> children = VolumeConfigHelpers.BuildDirectoryChildItems(parentItem, _tempDirectory);
 
         Assert.Contains(children, child => child.ItemType == DriveTreeItemType.Folder && child.ResolvedPath == childFolder);
         Assert.Contains(children, child => child.ItemType == DriveTreeItemType.File && child.ResolvedPath == childFile);
@@ -69,7 +70,7 @@ public sealed class BackupWindowNewTreeTests : IDisposable
             ItemType = DriveTreeItemType.Folder
         };
 
-        List<DriveTreeItem> children = BackupWindowNew.BuildDirectoryChildItems(parentItem, _tempDirectory);
+        List<DriveTreeItem> children = VolumeConfigHelpers.BuildDirectoryChildItems(parentItem, _tempDirectory);
 
         DriveTreeItem fileItem = Assert.Single(children, child => child.ItemType == DriveTreeItemType.File);
         Assert.Equal("Nested.log", fileItem.Name);
@@ -96,7 +97,7 @@ public sealed class BackupWindowNewTreeTests : IDisposable
             ItemType = DriveTreeItemType.HyperVVolume
         };
 
-        List<DriveTreeItem> children = BackupWindowNew.BuildDirectoryChildItems(parentItem, _tempDirectory);
+        List<DriveTreeItem> children = VolumeConfigHelpers.BuildDirectoryChildItems(parentItem, _tempDirectory);
 
         DriveTreeItem folderItem = Assert.Single(children, child => child.ItemType == DriveTreeItemType.Folder);
         DriveTreeItem fileItem = Assert.Single(children, child => child.ItemType == DriveTreeItemType.File);
@@ -131,7 +132,7 @@ public sealed class BackupWindowNewTreeTests : IDisposable
             }
         ];
 
-        bool allowed = BackupWindowNew.IsSelectedFilesAndFoldersSelectionAllowed(selectedItems);
+        bool allowed = FolderPickerHelper.IsSelectedFilesAndFoldersSelectionAllowed(selectedItems);
 
         Assert.True(allowed);
     }
@@ -149,7 +150,7 @@ public sealed class BackupWindowNewTreeTests : IDisposable
             }
         ];
 
-        bool allowed = BackupWindowNew.IsSelectedFilesAndFoldersSelectionAllowed(selectedItems);
+        bool allowed = FolderPickerHelper.IsSelectedFilesAndFoldersSelectionAllowed(selectedItems);
 
         Assert.False(allowed);
     }
@@ -183,7 +184,7 @@ public sealed class BackupWindowNewTreeTests : IDisposable
             }
         ];
 
-        bool allowed = BackupWindowNew.IsSelectedFilesAndFoldersSelectionAllowed(selectedItems);
+        bool allowed = FolderPickerHelper.IsSelectedFilesAndFoldersSelectionAllowed(selectedItems);
 
         Assert.True(allowed);
     }
@@ -250,10 +251,7 @@ public sealed class BackupWindowNewTreeTests : IDisposable
 
     private static bool InvokeRequiresLazyLoad(DriveTreeItem item)
     {
-        MethodInfo method = typeof(BackupWindowNew).GetMethod("RequiresLazyLoad", BindingFlags.NonPublic | BindingFlags.Static)
-            ?? throw new InvalidOperationException("BackupWindowNew.RequiresLazyLoad was not found.");
-
-        return Assert.IsType<bool>(method.Invoke(null, [item]));
+        return TreeItemHelpers.RequiresLazyLoad(item);
     }
 }
 

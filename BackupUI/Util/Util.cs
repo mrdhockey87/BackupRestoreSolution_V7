@@ -14,30 +14,54 @@ namespace SecureServerBackup.Util
 		{
 			if (form == null) return;
 
-			// Use the explicit owner if given, otherwise the form's Owner property.
-			owner = owner ?? form.Owner;
+			owner ??= form.Owner;
+			owner ??= Form.ActiveForm != form ? Form.ActiveForm : null;
 
-			Rectangle area;
-			if (owner != null && owner.WindowState != FormWindowState.Minimized && owner.Visible)
+			CenterFormNow(form, owner);
+
+			if (form.IsHandleCreated && form.Visible)
 			{
-				area = owner.Bounds;
-			}
-			else
-			{
-				// No usable owner: center on the screen that contains the cursor.
-				area = Screen.FromPoint(Cursor.Position).WorkingArea;
+				return;
 			}
 
-			int x = area.X + (area.Width - form.Width) / 2;
-			int y = area.Y + (area.Height - form.Height) / 2;
+			EventHandler? shownHandler = null;
+			shownHandler = (_, _) =>
+			{
+				form.Shown -= shownHandler;
+				form.BeginInvoke(() =>
+				{
+					if (!form.IsDisposed && !form.Disposing)
+					{
+						CenterFormNow(form, owner);
+					}
+				});
+			};
+			form.Shown += shownHandler;
+		}
 
-			// Keep the window fully on screen.
-			Rectangle work = Screen.FromRectangle(area).WorkingArea;
-			x = Math.Max(work.Left, Math.Min(x, work.Right - form.Width));
-			y = Math.Max(work.Top, Math.Min(y, work.Bottom - form.Height));
+		private static void CenterFormNow(Form form, Form? owner)
+		{
+			bool hasUsableOwner = owner is not null &&
+				!owner.IsDisposed &&
+				owner.WindowState != FormWindowState.Minimized &&
+				owner.Visible;
+
+			Rectangle ownerScreen = hasUsableOwner
+				? Screen.FromControl(owner!).WorkingArea
+				: Screen.FromPoint(Cursor.Position).WorkingArea;
+			Rectangle area = hasUsableOwner && form.Width <= owner!.Width && form.Height <= owner.Height
+				? owner.Bounds
+				: ownerScreen;
+
+			int x = area.Left + (area.Width - form.Width) / 2;
+			int y = area.Top + (area.Height - form.Height) / 2;
+			int maxX = Math.Max(ownerScreen.Left, ownerScreen.Right - form.Width);
+			int maxY = Math.Max(ownerScreen.Top, ownerScreen.Bottom - form.Height);
 
 			form.StartPosition = FormStartPosition.Manual;
-			form.Location = new Point(x, y);
+			form.Location = new Point(
+				Math.Clamp(x, ownerScreen.Left, maxX),
+				Math.Clamp(y, ownerScreen.Top, maxY));
 		}
 	}
 }

@@ -298,7 +298,7 @@ public sealed class RegularHyperVRestoreHelperTests
                 RenameHyperVSystemName = "RenamedClone"
             };
 
-            var result = BackupWindowNew.CreateCloneHyperVPaths(job);
+            var result = CloneExecutionHelper.CreateCloneHyperVPaths(job);
 
             Assert.Equal(Path.Combine(rootPath, "RenamedClone"), result.RootDirectory);
             Assert.Equal(result.RootDirectory, result.HyperVSystemDirectory);
@@ -333,7 +333,7 @@ public sealed class RegularHyperVRestoreHelperTests
                 RenameHyperVSystemName = string.Empty
             };
 
-            var result = BackupWindowNew.CreateCloneHyperVPaths(job);
+            var result = CloneExecutionHelper.CreateCloneHyperVPaths(job);
 
             Assert.Equal(Path.Combine(rootPath, "Disk Clone Job"), result.RootDirectory);
             Assert.Equal(Environment.MachineName, result.VmName);
@@ -363,7 +363,7 @@ public sealed class RegularHyperVRestoreHelperTests
                 RenameHyperVSystemName = string.Empty
             };
 
-            var result = BackupWindowNew.CreateCloneHyperVPaths(job);
+            var result = CloneExecutionHelper.CreateCloneHyperVPaths(job);
 
             Assert.Equal(Path.Combine(rootPath, "Clone Job"), result.RootDirectory);
             Assert.Equal(Path.Combine(result.RootDirectory, "Clone Job.vhdx"), result.VirtualDiskPath);

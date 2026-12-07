@@ -233,7 +233,7 @@ namespace SecureServerBackupCommon
 		}
 
 		// Helper methods
-		private static CloneHyperVPaths CreateCloneHyperVPaths(BackupJob job)
+		public static CloneHyperVPaths CreateCloneHyperVPaths(BackupJob job)
 		{
 			ArgumentNullException.ThrowIfNull(job);
 

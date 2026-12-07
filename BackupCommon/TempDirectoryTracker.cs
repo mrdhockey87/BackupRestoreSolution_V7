@@ -209,8 +209,11 @@ namespace SecureServerBackupCommon
 							if (!Directory.Exists(targetPath))
 								continue;
 
-							// Skip if actively in use
-							if (activePathsLower.Contains(targetPath.ToLowerInvariant()))
+							string targetPathLower = targetPath.ToLowerInvariant();
+							string targetPathPrefix = targetPathLower.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+							if (activePathsLower.Any(activePath =>
+								activePath.Equals(targetPathLower, StringComparison.OrdinalIgnoreCase) ||
+								activePath.StartsWith(targetPathPrefix, StringComparison.OrdinalIgnoreCase)))
 								continue;
 
 							try

@@ -52,7 +52,6 @@ namespace SecureServerBackup.Services
 					{
 						// Session-specific cleanup
 						var activeDirs = SecureServerBackupCommon.TempDirectoryTracker.GetActiveDirectoriesForSession(sessionId);
-						BackupLogger.LogInfo(TempCleanupLogName, "Starting session cleanup", $"Session: {sessionId}, Directories: {activeDirs.Count}");
 
 						foreach (var dir in activeDirs)
 						{
@@ -62,7 +61,6 @@ namespace SecureServerBackup.Services
 							// Skip directories that are actively in use
 							if (skipPaths?.Contains(dir) == true)
 							{
-								BackupLogger.LogInfo(TempCleanupLogName, "Skipping active directory", dir);
 								continue;
 							}
 
@@ -72,14 +70,13 @@ namespace SecureServerBackup.Services
 								{
 									Thread.Sleep(100);
 									DeleteDirectoryTree(dir);
-									BackupLogger.LogSuccess(TempCleanupLogName, "Deleted temp directory", dir);
 								}
 
 								SecureServerBackupCommon.TempDirectoryTracker.UnregisterDirectory(dir);
 							}
 							catch (Exception ex)
 							{
-								BackupLogger.LogWarning(TempCleanupLogName, "Failed to delete directory", $"{dir}: {ex.Message}");
+								Debug.WriteLine($"{TempCleanupLogName}: Failed to delete directory {dir}: {ex.Message}");
 							}
 						}
 					}
@@ -91,7 +88,7 @@ namespace SecureServerBackup.Services
 				}
 				catch (Exception ex)
 				{
-					BackupLogger.LogWarning(TempCleanupLogName, "Cleanup failed", ex.Message);
+					Debug.WriteLine($"{TempCleanupLogName}: Cleanup failed: {ex.Message}");
 				}
 			}, cancellationToken);
 		}
@@ -123,8 +120,6 @@ namespace SecureServerBackup.Services
 		{
 			try
 			{
-				BackupLogger.LogInfo(TempCleanupLogName, "Starting orphaned directory cleanup", "Scanning for abandoned temp directories");
-
 				var tempPaths = new[]
 				{
 					Path.GetTempPath(),
@@ -145,15 +140,13 @@ namespace SecureServerBackup.Services
 					}
 					catch (Exception ex)
 					{
-						BackupLogger.LogWarning(TempCleanupLogName, "Failed to scan directory", $"{tempPath}: {ex.Message}");
+						Debug.WriteLine($"{TempCleanupLogName}: Failed to scan directory {tempPath}: {ex.Message}");
 					}
 				}
-
-				BackupLogger.LogSuccess(TempCleanupLogName, "Orphaned directory cleanup completed", string.Empty);
 			}
 			catch (Exception ex)
 			{
-				BackupLogger.LogWarning(TempCleanupLogName, "Orphaned cleanup failed", ex.Message);
+				Debug.WriteLine($"{TempCleanupLogName}: Orphaned cleanup failed: {ex.Message}");
 			}
 		}
 
@@ -177,7 +170,6 @@ namespace SecureServerBackup.Services
 					// Skip if explicitly marked as in-use
 					if (skipPaths?.Contains(subDir.FullName) == true)
 					{
-						BackupLogger.LogInfo(TempCleanupLogName, "Skipping active directory", subDir.FullName);
 						continue;
 					}
 
@@ -201,11 +193,10 @@ namespace SecureServerBackup.Services
 					try
 					{
 						DeleteDirectoryTree(subDir.FullName, maxRetries: 2);
-						BackupLogger.LogSuccess(TempCleanupLogName, "Deleted orphaned directory", subDir.FullName);
 					}
 					catch (Exception ex)
 					{
-						BackupLogger.LogWarning(TempCleanupLogName, "Failed to delete orphaned directory", $"{subDir.FullName}: {ex.Message}");
+						Debug.WriteLine($"{TempCleanupLogName}: Failed to delete orphaned directory {subDir.FullName}: {ex.Message}");
 					}
 				}
 			}

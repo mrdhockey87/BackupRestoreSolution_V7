@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.63";
+        private static readonly string version_fallback_number = "7.4.13.71";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,15 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.13.71 Removed BackupLogger entries for the TempCleanup, those that were errors are now debug
+ *                    writeline entries as that was not a log the user needed. mdail 12/7/2026
+ *  Version 7.4.13.70 Standardized SSB verification staging and mount work under Windows Temp. mdail 12/6/2026
+ *  Version 7.4.13.69 Fixed SSB staging cleanup for WIM-locked files and abandoned SSB mount folders. mdail 12/6/2026
+ *  Version 7.4.13.68 Fixed the verify backup progress form not centering on its parent. mdail 12/6/2026
+ *  Version 7.4.13.67 Fixed form centering for form larger than their owner and after shown-time resizing. mdail 12/6/2026
+ *  Version 7.4.13.66 Wrapped the schedule weekday checkboxes into Monday through Wednesday and Thursday through Sunday rows. mdail 12/6/2026
+ *  Version 7.4.13.65 Updated BackupUI tests to use the extracted volume, selection, and clone helper APIs. mdail 12/6/2026
+ *  Version 7.4.13.64 Stacked the schedule below retention and made both sections resize with their visible options. mdail 12/6/2026
  *  Version 7.4.13.63 Changed the full backup retention control to a 1 through 7 dropdown and saved the selected value
  *                    to the backup job. mdail 12/6/2026
  *  Version 7.4.13.62 Fix errors that occured when the center form was called from a subform. The center form now checks

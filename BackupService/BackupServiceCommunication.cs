@@ -21,10 +21,8 @@ namespace SecureServerBackupService
 	public class BackupServiceCommunication : IHostedService, IDisposable
 	{
 		private const string DefaultPipeName = "SecureServerBackupServicePipe";
-		private static readonly PipeSecurity PipeServerSecurity = new PipeSecurity
-		{
-		};
-	  private readonly string _pipeName;
+		private static readonly PipeSecurity PipeServerSecurity = new(){};
+		private readonly string _pipeName;
 		private readonly CancellationTokenSource _cancellationTokenSource = new();
 		private Task? _listenTask;
 
@@ -58,28 +56,29 @@ namespace SecureServerBackupService
 			{
 				try
 				{
-				  var pipeServer = NamedPipeServerStreamAcl.Create(
-					   _pipeName,
-						PipeDirection.InOut,
-						NamedPipeServerStream.MaxAllowedServerInstances,
-						PipeTransmissionMode.Message,
-					 PipeOptions.Asynchronous,
-						0,
-						0,
-					  PipeServerSecurity);
+					var pipeServer = NamedPipeServerStreamAcl.Create(
+						 _pipeName,
+						  PipeDirection.InOut,
+						  NamedPipeServerStream.MaxAllowedServerInstances,
+						  PipeTransmissionMode.Message,
+					   PipeOptions.Asynchronous,
+						  0,
+						  0,
+						PipeServerSecurity);
 
 					await pipeServer.WaitForConnectionAsync(_cancellationTokenSource.Token);
 
 					// Handle client in separate task so we can continue listening
 					_ = Task.Run(() => HandleClientAsync(pipeServer), _cancellationTokenSource.Token);
 				}
-				catch (OperationCanceledException)
+				catch (OperationCanceledException e)
 				{
+					BackupLogger.LogServiceError("Named pipe listener error, operation canceled", e.Message);
 					break;
 				}
-			   catch (Exception ex)
+				catch (Exception ex)
 				{
-				 BackupLogger.LogServiceError("Named pipe listener error", ex.Message);
+					BackupLogger.LogServiceError("Named pipe listener error", ex.Message);
 					await Task.Delay(1000, _cancellationTokenSource.Token);
 				}
 			}
@@ -121,10 +120,11 @@ namespace SecureServerBackupService
 					await writer.FlushAsync();
 				}
 			}
-		 catch (IOException ex) when (IsExpectedPipeDisconnect(ex))
+			catch (IOException ex) when (IsExpectedPipeDisconnect(ex))
 			{
+				BackupLogger.LogServiceWarning("Named pipe client communication IO failed", ex.Message);
 			}
-		   catch (Exception ex)
+			catch (Exception ex)
 			{
 				BackupLogger.LogServiceWarning("Named pipe client communication failed", ex.Message);
 			}
@@ -166,10 +166,10 @@ namespace SecureServerBackupService
 
 					case "AbortBackup":
 						var abortJobId = Guid.Parse(command.Data ?? "");
-						CommandReceived?.Invoke(this, new BackupCommandEventArgs 
-						{ 
-							JobId = abortJobId, 
-							IsAbort = true 
+						CommandReceived?.Invoke(this, new BackupCommandEventArgs
+						{
+							JobId = abortJobId,
+							IsAbort = true
 						});
 						return CreateResponse(true, "Abort requested");
 
@@ -185,14 +185,14 @@ namespace SecureServerBackupService
 						var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
 								   ?? assembly.GetName().Version?.ToString()
 								   ?? "Unknown";
-						
+
 						// Strip Git commit hash if present
 						int plusIndex = version.IndexOf('+');
 						if (plusIndex > 0)
 						{
 							version = version.Substring(0, plusIndex);
 						}
-						
+
 						return CreateResponse(true, version);
 
 					default:
@@ -214,6 +214,15 @@ namespace SecureServerBackupService
 		{
 			_cancellationTokenSource.Cancel();
 			_cancellationTokenSource.Dispose();
+			GC.SuppressFinalize(this);
+		}
+		protected virtual void Dispose(bool disposing)
+		{
+			if (disposing)
+			{
+				_cancellationTokenSource.Cancel();
+				_cancellationTokenSource?.Dispose();
+			}
 		}
 	}
 
@@ -234,7 +243,4 @@ namespace SecureServerBackupService
 		public Guid JobId { get; set; }
 		public BackupProgress? Progress { get; set; }
 	}
-
-
-
 }
