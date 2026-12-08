@@ -221,9 +221,14 @@ namespace SecureServerBackup.WinForms
 				? new Size(Math.Max(Width, width), Math.Max(Height, height))
 				: new Size(width, height);
 
+			bool sizeChanged = Size != target;
 			Size = target;
 
-			if (Top + Height > workArea.Bottom)
+			if (sizeChanged)
+			{
+				Util.Util.CenterForm(this, Owner ?? ParentForm);
+			}
+			else if (Top + Height > workArea.Bottom)
 			{
 				Top = Math.Max(workArea.Top, workArea.Bottom - Height);
 			}

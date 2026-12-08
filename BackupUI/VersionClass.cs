@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.72";
+        private static readonly string version_fallback_number = "7.4.13.74";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,10 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.13.74 Centered BackupNewEditForm on MainForm regardless of relative size while keeping it 
+ *                    on screen. mdail 12/8/2026
+ *  Version 7.4.13.73 Recentered BackupNewEditForm after layout-driven resizing and corrected desktop-bound 
+ *                    centering. mdail 12/8/2026
  *  Version 7.4.13.72 Start adding BackupTabForm and JobsControl, to replace the BackupTab and JobsPanel so I 
  *                    can have better control of how it looks as I don't like it currently. mdail 12/7/2026
  *  Version 7.4.13.71 Removed BackupLogger entries for the TempCleanup, those that were errors are now debug

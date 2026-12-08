@@ -323,9 +323,9 @@ namespace SecureServerBackup.WinForms
 			// 
 			pnlScrollHost.AutoScroll = true;
 			pnlScrollHost.Controls.Add(tlpRoot);
-			pnlScrollHost.Location = new Point(-5, -15);
+			pnlScrollHost.Location = new Point(-9, -27);
 			pnlScrollHost.Name = "pnlScrollHost";
-			pnlScrollHost.Size = new Size(1431, 771);
+			pnlScrollHost.Size = new Size(1168, 771);
 			pnlScrollHost.TabIndex = 1;
 			// 
 			// tlpRoot
@@ -350,7 +350,7 @@ namespace SecureServerBackup.WinForms
 			tlpRoot.RowStyles.Add(new RowStyle());
 			tlpRoot.RowStyles.Add(new RowStyle());
 			tlpRoot.RowStyles.Add(new RowStyle());
-			tlpRoot.Size = new Size(1260, 1005);
+			tlpRoot.Size = new Size(1137, 1035);
 			tlpRoot.TabIndex = 0;
 			// 
 			// gbWhat
@@ -363,10 +363,9 @@ namespace SecureServerBackup.WinForms
 			gbWhat.Margin = new Padding(0, 0, 10, 0);
 			gbWhat.Name = "gbWhat";
 			tlpRoot.SetRowSpan(gbWhat, 2);
-			gbWhat.Size = new Size(449, 906);
+			gbWhat.Size = new Size(449, 936);
 			gbWhat.TabIndex = 0;
 			gbWhat.TabStop = false;
-			gbWhat.Text = "What to Backup";
 			// 
 			// flowWhat
 			// 
@@ -382,7 +381,7 @@ namespace SecureServerBackup.WinForms
 			flowWhat.Location = new Point(3, 21);
 			flowWhat.Name = "flowWhat";
 			flowWhat.Padding = new Padding(6);
-			flowWhat.Size = new Size(443, 882);
+			flowWhat.Size = new Size(443, 912);
 			flowWhat.TabIndex = 0;
 			flowWhat.WrapContents = false;
 			// 
@@ -503,10 +502,9 @@ namespace SecureServerBackup.WinForms
 			gbSettings.Margin = new Padding(0, 0, 10, 0);
 			gbSettings.Name = "gbSettings";
 			tlpRoot.SetRowSpan(gbSettings, 2);
-			gbSettings.Size = new Size(344, 906);
+			gbSettings.Size = new Size(344, 936);
 			gbSettings.TabIndex = 1;
 			gbSettings.TabStop = false;
-			gbSettings.Text = "Settings";
 			// 
 			// flowSettings
 			// 
@@ -529,7 +527,7 @@ namespace SecureServerBackup.WinForms
 			flowSettings.Location = new Point(3, 21);
 			flowSettings.Name = "flowSettings";
 			flowSettings.Padding = new Padding(6);
-			flowSettings.Size = new Size(338, 882);
+			flowSettings.Size = new Size(338, 912);
 			flowSettings.TabIndex = 0;
 			flowSettings.WrapContents = false;
 			// 
@@ -885,10 +883,9 @@ namespace SecureServerBackup.WinForms
 			gbRetention.Location = new Point(813, 0);
 			gbRetention.Margin = new Padding(0, 0, 0, 10);
 			gbRetention.Name = "gbRetention";
-			gbRetention.Size = new Size(447, 588);
+			gbRetention.Size = new Size(324, 588);
 			gbRetention.TabIndex = 2;
 			gbRetention.TabStop = false;
-			gbRetention.Text = "Retention & Encryption";
 			// 
 			// flowRetention
 			// 
@@ -904,7 +901,7 @@ namespace SecureServerBackup.WinForms
 			flowRetention.Location = new Point(3, 21);
 			flowRetention.Name = "flowRetention";
 			flowRetention.Padding = new Padding(6);
-			flowRetention.Size = new Size(441, 564);
+			flowRetention.Size = new Size(318, 564);
 			flowRetention.TabIndex = 0;
 			flowRetention.WrapContents = false;
 			// 
@@ -1273,7 +1270,7 @@ namespace SecureServerBackup.WinForms
 			gbSchedule.Location = new Point(813, 598);
 			gbSchedule.Margin = new Padding(0);
 			gbSchedule.Name = "gbSchedule";
-			gbSchedule.Size = new Size(447, 308);
+			gbSchedule.Size = new Size(324, 338);
 			gbSchedule.TabIndex = 3;
 			gbSchedule.TabStop = false;
 			gbSchedule.Text = "Schedule";
@@ -1289,7 +1286,7 @@ namespace SecureServerBackup.WinForms
 			flowSchedule.Location = new Point(3, 21);
 			flowSchedule.Name = "flowSchedule";
 			flowSchedule.Padding = new Padding(6);
-			flowSchedule.Size = new Size(441, 284);
+			flowSchedule.Size = new Size(318, 314);
 			flowSchedule.TabIndex = 0;
 			flowSchedule.WrapContents = false;
 			// 
@@ -1317,7 +1314,7 @@ namespace SecureServerBackup.WinForms
 			pnlSchedule.FlowDirection = FlowDirection.TopDown;
 			pnlSchedule.Location = new Point(9, 38);
 			pnlSchedule.Name = "pnlSchedule";
-			pnlSchedule.Size = new Size(423, 237);
+			pnlSchedule.Size = new Size(235, 267);
 			pnlSchedule.TabIndex = 1;
 			pnlSchedule.WrapContents = false;
 			// 
@@ -1414,7 +1411,7 @@ namespace SecureServerBackup.WinForms
 			pnlWeekly.Location = new Point(0, 110);
 			pnlWeekly.Margin = new Padding(0, 0, 0, 8);
 			pnlWeekly.Name = "pnlWeekly";
-			pnlWeekly.Size = new Size(423, 58);
+			pnlWeekly.Size = new Size(235, 88);
 			pnlWeekly.TabIndex = 4;
 			pnlWeekly.WrapContents = false;
 			// 
@@ -1439,11 +1436,10 @@ namespace SecureServerBackup.WinForms
 			flowDays.Controls.Add(chkFriday);
 			flowDays.Controls.Add(chkSaturday);
 			flowDays.Controls.Add(chkSunday);
-			flowDays.SetFlowBreak(chkWednesday, true);
 			flowDays.Location = new Point(3, 25);
 			flowDays.MaximumSize = new Size(245, 0);
 			flowDays.Name = "flowDays";
-			flowDays.Size = new Size(245, 60);
+			flowDays.Size = new Size(229, 60);
 			flowDays.TabIndex = 1;
 			// 
 			// chkMonday
@@ -1464,6 +1460,7 @@ namespace SecureServerBackup.WinForms
 			// 
 			// chkWednesday
 			// 
+			flowDays.SetFlowBreak(chkWednesday, true);
 			chkWednesday.Location = new Point(130, 3);
 			chkWednesday.Name = "chkWednesday";
 			chkWednesday.Size = new Size(55, 24);
@@ -1480,7 +1477,7 @@ namespace SecureServerBackup.WinForms
 			// 
 			// chkFriday
 			// 
-			chkFriday.Location = new Point(248, 3);
+			chkFriday.Location = new Point(60, 33);
 			chkFriday.Name = "chkFriday";
 			chkFriday.Size = new Size(55, 24);
 			chkFriday.TabIndex = 4;
@@ -1488,7 +1485,7 @@ namespace SecureServerBackup.WinForms
 			// 
 			// chkSaturday
 			// 
-			chkSaturday.Location = new Point(309, 3);
+			chkSaturday.Location = new Point(121, 33);
 			chkSaturday.Name = "chkSaturday";
 			chkSaturday.Size = new Size(48, 24);
 			chkSaturday.TabIndex = 5;
@@ -1496,7 +1493,7 @@ namespace SecureServerBackup.WinForms
 			// 
 			// chkSunday
 			// 
-			chkSunday.Location = new Point(363, 3);
+			chkSunday.Location = new Point(175, 33);
 			chkSunday.Name = "chkSunday";
 			chkSunday.Size = new Size(51, 24);
 			chkSunday.TabIndex = 6;
@@ -1509,7 +1506,7 @@ namespace SecureServerBackup.WinForms
 			pnlMonthly.Controls.Add(lblDayOfMonth);
 			pnlMonthly.Controls.Add(cmbDayOfMonth);
 			pnlMonthly.FlowDirection = FlowDirection.TopDown;
-			pnlMonthly.Location = new Point(0, 176);
+			pnlMonthly.Location = new Point(0, 206);
 			pnlMonthly.Margin = new Padding(0, 0, 0, 8);
 			pnlMonthly.Name = "pnlMonthly";
 			pnlMonthly.Size = new Size(98, 53);
@@ -1542,7 +1539,7 @@ namespace SecureServerBackup.WinForms
 			pnlProgress.Controls.Add(progressBar);
 			pnlProgress.Controls.Add(lblProgress);
 			pnlProgress.FlowDirection = FlowDirection.TopDown;
-			pnlProgress.Location = new Point(0, 916);
+			pnlProgress.Location = new Point(0, 946);
 			pnlProgress.Margin = new Padding(0, 10, 0, 0);
 			pnlProgress.Name = "pnlProgress";
 			pnlProgress.Size = new Size(1006, 49);
@@ -1575,7 +1572,7 @@ namespace SecureServerBackup.WinForms
 			pnlButtons.Controls.Add(btnStartBackup);
 			pnlButtons.Controls.Add(btnSaveJob);
 			pnlButtons.Controls.Add(btnCancel);
-			pnlButtons.Location = new Point(945, 975);
+			pnlButtons.Location = new Point(822, 1005);
 			pnlButtons.Margin = new Padding(0, 10, 0, 0);
 			pnlButtons.Name = "pnlButtons";
 			pnlButtons.Size = new Size(315, 30);
@@ -1618,7 +1615,7 @@ namespace SecureServerBackup.WinForms
 			// 
 			AutoScaleDimensions = new SizeF(7F, 17F);
 			AutoScaleMode = AutoScaleMode.Font;
-			ClientSize = new Size(1425, 777);
+			ClientSize = new Size(1155, 785);
 			Controls.Add(pnlScrollHost);
 			Font = new Font("Segoe UI", 9F);
 			MinimumSize = new Size(520, 360);

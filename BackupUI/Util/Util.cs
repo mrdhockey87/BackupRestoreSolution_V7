@@ -46,22 +46,22 @@ namespace SecureServerBackup.Util
 				owner.WindowState != FormWindowState.Minimized &&
 				owner.Visible;
 
-			Rectangle ownerScreen = hasUsableOwner
-				? Screen.FromControl(owner!).WorkingArea
+			Rectangle screen = hasUsableOwner
+				? Screen.FromRectangle(owner!.DesktopBounds).WorkingArea
 				: Screen.FromPoint(Cursor.Position).WorkingArea;
-			Rectangle area = hasUsableOwner && form.Width <= owner!.Width && form.Height <= owner.Height
-				? owner.Bounds
-				: ownerScreen;
+			Rectangle area = hasUsableOwner ? owner!.DesktopBounds : screen;
 
-			int x = area.Left + (area.Width - form.Width) / 2;
-			int y = area.Top + (area.Height - form.Height) / 2;
-			int maxX = Math.Max(ownerScreen.Left, ownerScreen.Right - form.Width);
-			int maxY = Math.Max(ownerScreen.Top, ownerScreen.Bottom - form.Height);
+			int formWidth = Math.Min(form.Width, screen.Width);
+			int formHeight = Math.Min(form.Height, screen.Height);
+			int x = area.Left + (area.Width - formWidth) / 2;
+			int y = area.Top + (area.Height - formHeight) / 2;
+			int maxX = Math.Max(screen.Left, screen.Right - formWidth);
+			int maxY = Math.Max(screen.Top, screen.Bottom - formHeight);
 
 			form.StartPosition = FormStartPosition.Manual;
 			form.Location = new Point(
-				Math.Clamp(x, ownerScreen.Left, maxX),
-				Math.Clamp(y, ownerScreen.Top, maxY));
+				Math.Clamp(x, screen.Left, maxX),
+				Math.Clamp(y, screen.Top, maxY));
 		}
 	}
 }
