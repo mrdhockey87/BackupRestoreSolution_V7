@@ -1,4 +1,8 @@
-﻿using System;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
+
+using SecureServerBackupCommon;
+
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -14,66 +18,25 @@ namespace SecureServerBackup.Controls
 	{
 		private const int IdleHeight = 164;
 		private const int RunningHeight = 194;
+		private readonly BindingSource _bindingSource = new BindingSource();
 
 		public JobsControl()
 		{
 			InitializeComponent();
+			lblJobName.DataBindings.Add(nameof(lblJobName.Text), _bindingSource, nameof(BackupJob.Name), true, DataSourceUpdateMode.OnPropertyChanged);
+			lblType.DataBindings.Add(nameof(lblType.Text), _bindingSource, nameof(BackupJob.BackupTypeDisplay), true, DataSourceUpdateMode.OnPropertyChanged);
+			lblSource.DataBindings.Add(nameof(lblSource.Text), _bindingSource, nameof(BackupJob.SourceSummary), true, DataSourceUpdateMode.OnPropertyChanged);
+			lblSchedule.DataBindings.Add(nameof(lblSchedule.Text), _bindingSource, nameof(BackupJob.ScheduleSummary), true, DataSourceUpdateMode.OnPropertyChanged);
+			lblNextRun.DataBindings.Add(nameof(lblNextRun.Text), _bindingSource, nameof(BackupJob.NextRunSummary), true, DataSourceUpdateMode.OnPropertyChanged);
+			lblDestination.DataBindings.Add(nameof(lblDestination.Text), _bindingSource, nameof(BackupJob.DestinationPath), true, DataSourceUpdateMode.OnPropertyChanged);
+			lblStatus.DataBindings.Add(nameof(lblStatus.Text), _bindingSource, nameof(BackupJob.IsCurrentlyRunning), true, DataSourceUpdateMode.OnPropertyChanged, "Idle", "Running");
+			btnClearRunningStatus.DataBindings.Add(nameof(Control.Visible), _bindingSource, nameof(BackupJob.IsCurrentlyRunning), true, DataSourceUpdateMode.OnPropertyChanged, nullValue: false);
 		}
 
-		public string JobName
+		public BackupJob? Data
 		{
-			get => lblJobName.Text;
-			set => lblJobName.Text = value ?? string.Empty;
-		}
-
-		public string JobType
-		{
-			get => lblType.Text;
-			set => lblType.Text = value ?? string.Empty;
-		}
-
-		public string Source
-		{
-			get => lblSource.Text;
-			set => lblSource.Text = value ?? string.Empty;
-		}
-
-		public string Destination
-		{
-			get => lblDestination.Text;
-			set => lblDestination.Text = value ?? string.Empty;
-		}
-
-		public string Schedule
-		{
-			get => lblSchedule.Text;
-			set => lblSchedule.Text = value ?? string.Empty;
-		}
-
-		public string NextRun
-		{
-			get => lblNextRun.Text;
-			set => lblNextRun.Text = value ?? string.Empty;
-		}
-
-		public string Status
-		{
-			get => lblStatus.Text;
-			set
-			{
-				lblStatus.Text = value ?? string.Empty;
-				IsCurrentlyRunning = string.Equals(value?.Trim(), "Running", StringComparison.OrdinalIgnoreCase);
-			}
-		}
-
-		public bool IsCurrentlyRunning
-		{
-			get => btnClearRunningStatus.Visible;
-			set
-			{
-				btnClearRunningStatus.Visible = value;
-				PerformLayout();
-			}
+			get => _bindingSource.DataSource as BackupJob;
+			set => _bindingSource.DataSource = value;
 		}
 
 		protected override void OnLayout(LayoutEventArgs e)
@@ -87,7 +50,7 @@ namespace SecureServerBackup.Controls
 				}
 			}
 
-			int requiredHeight = IsCurrentlyRunning ? RunningHeight : IdleHeight;
+			int requiredHeight = btnClearRunningStatus.Visible ? RunningHeight : IdleHeight;
 			if (Height != requiredHeight)
 			{
 				Height = requiredHeight;

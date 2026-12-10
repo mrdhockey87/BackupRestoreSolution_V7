@@ -42,9 +42,10 @@
   <Resource Include="Assets\logo_medium.png" />
 </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Svg" Version="3.4.8" />
-    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.12" />
-    <PackageReference Include="System.Management" Version="10.0.12" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="11.0.1" />
+    <PackageReference Include="System.Management" Version="11.0.1" />
     <PackageReference Include="Microsoft.VisualBasic" Version="10.3.0" />
     <PackageReference Include="zlib-msvc-x64" Version="1.2.11.8900" />
   </ItemGroup>
