@@ -17,7 +17,7 @@ namespace SecureServerBackupService
             "SecureServerBackupService",
             "jobs.json");
 
-        private List<BackupJob> jobs = new();
+        private List<BackupJob> jobs = [];
 
         public JobManager()
         {
@@ -27,7 +27,7 @@ namespace SecureServerBackupService
         public List<BackupJob> GetAllJobs()
         {
             LoadJobs();
-            return jobs.ToList();
+            return [.. jobs];
         }
 
         public BackupJob? GetJob(Guid id)
@@ -39,7 +39,7 @@ namespace SecureServerBackupService
         public List<BackupJob> GetScheduledJobs()
         {
             LoadJobs();
-            return jobs.Where(j => j.Schedule != null && j.Schedule.Enabled).ToList();
+            return [.. jobs.Where(j => j.Schedule != null && j.Schedule.Enabled)];
         }
 
         public List<BackupJob> GetJobsDueForExecution()
@@ -282,16 +282,16 @@ namespace SecureServerBackupService
                     if (File.Exists(JobsFilePath))
                     {
                         var json = File.ReadAllText(JobsFilePath);
-                        jobs = JsonSerializer.Deserialize<List<BackupJob>>(json) ?? new List<BackupJob>();
+                        jobs = JsonSerializer.Deserialize<List<BackupJob>>(json) ?? [];
                     }
                     else
                     {
-                        jobs = new List<BackupJob>();
+                        jobs = [];
                     }
                 }
                 catch
                 {
-                    jobs = new List<BackupJob>();
+                    jobs = [];
                 }
 
                 return 0;

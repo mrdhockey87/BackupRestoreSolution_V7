@@ -34,7 +34,7 @@
 			btnNewBackup = new System.Windows.Forms.Button();
 			btnImportBackup = new System.Windows.Forms.Button();
 			btnRefresh = new System.Windows.Forms.Button();
-			flowLayoutPanel2 = new System.Windows.Forms.FlowLayoutPanel();
+			flowJobs = new System.Windows.Forms.FlowLayoutPanel();
 			tableLayoutPanel1.SuspendLayout();
 			flowLayoutPanel1.SuspendLayout();
 			SuspendLayout();
@@ -44,14 +44,14 @@
 			tableLayoutPanel1.ColumnCount = 1;
 			tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50F));
 			tableLayoutPanel1.Controls.Add(flowLayoutPanel1, 0, 0);
-			tableLayoutPanel1.Controls.Add(flowLayoutPanel2, 0, 1);
+			tableLayoutPanel1.Controls.Add(flowJobs, 0, 1);
 			tableLayoutPanel1.Dock = System.Windows.Forms.DockStyle.Fill;
 			tableLayoutPanel1.Location = new System.Drawing.Point(0, 0);
 			tableLayoutPanel1.Name = "tableLayoutPanel1";
 			tableLayoutPanel1.RowCount = 2;
 			tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 12.1681414F));
 			tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 87.8318558F));
-			tableLayoutPanel1.Size = new System.Drawing.Size(800, 454);
+			tableLayoutPanel1.Size = new System.Drawing.Size(800, 456);
 			tableLayoutPanel1.TabIndex = 0;
 			// 
 			// flowLayoutPanel1
@@ -119,24 +119,26 @@
 			btnRefresh.Text = "Refresh";
 			btnRefresh.UseVisualStyleBackColor = false;
 			// 
-			// flowLayoutPanel2
+			// flowJobs
 			// 
-			flowLayoutPanel2.AutoScroll = true;
-			flowLayoutPanel2.Dock = System.Windows.Forms.DockStyle.Fill;
-			flowLayoutPanel2.FlowDirection = System.Windows.Forms.FlowDirection.TopDown;
-			flowLayoutPanel2.Location = new System.Drawing.Point(3, 58);
-			flowLayoutPanel2.Name = "flowLayoutPanel2";
-			flowLayoutPanel2.Padding = new System.Windows.Forms.Padding(4);
-			flowLayoutPanel2.Size = new System.Drawing.Size(794, 393);
-			flowLayoutPanel2.TabIndex = 1;
-			flowLayoutPanel2.WrapContents = false;
+			flowJobs.AutoScroll = true;
+			flowJobs.BackColor = System.Drawing.Color.FromArgb(86, 214, 214);
+			flowJobs.Dock = System.Windows.Forms.DockStyle.Fill;
+			flowJobs.FlowDirection = System.Windows.Forms.FlowDirection.TopDown;
+			flowJobs.Location = new System.Drawing.Point(0, 58);
+			flowJobs.Margin = new System.Windows.Forms.Padding(0, 3, 0, 3);
+			flowJobs.Name = "flowJobs";
+			flowJobs.Padding = new System.Windows.Forms.Padding(4);
+			flowJobs.Size = new System.Drawing.Size(800, 395);
+			flowJobs.TabIndex = 1;
+			flowJobs.WrapContents = false;
 			// 
 			// BackupTabForm
 			// 
 			AutoScaleDimensions = new System.Drawing.SizeF(7F, 17F);
 			AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
 			BackColor = System.Drawing.Color.PaleTurquoise;
-			ClientSize = new System.Drawing.Size(800, 454);
+			ClientSize = new System.Drawing.Size(800, 456);
 			Controls.Add(tableLayoutPanel1);
 			Name = "BackupTabForm";
 			Text = "BackupTabForm";
@@ -154,6 +156,6 @@
 		private System.Windows.Forms.Button btnNewBackup;
 		private System.Windows.Forms.Button btnImportBackup;
 		private System.Windows.Forms.Button btnRefresh;
-		public System.Windows.Forms.FlowLayoutPanel flowLayoutPanel2;
+		public System.Windows.Forms.FlowLayoutPanel flowJobs;
 	}
 }

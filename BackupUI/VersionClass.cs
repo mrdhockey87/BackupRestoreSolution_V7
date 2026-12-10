@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.74";
+        private static readonly string version_fallback_number = "7.4.13.75";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,8 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.13.75 Updated JobsControl to keep the job name on the top row, resize to its parent width,
+ *                    and expand when the Clear Running Status action is visible. mdail 12/10/2026
  *  Version 7.4.13.74 Centered BackupNewEditForm on MainForm regardless of relative size while keeping it 
  *                    on screen. mdail 12/8/2026
  *  Version 7.4.13.73 Recentered BackupNewEditForm after layout-driven resizing and corrected desktop-bound 

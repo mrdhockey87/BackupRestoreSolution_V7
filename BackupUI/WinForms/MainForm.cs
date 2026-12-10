@@ -1097,33 +1097,7 @@ namespace SecureServerBackup.WinForms
 				// Unknown/fallback - just show paths
 				SourceDescription = string.Join(", ", job.SourcePaths);
 			}
-			return string.IsNullOrWhiteSpace(SourceDescription)  ? "No Source Found!" : SourceDescription; ;
-			/*string[] hyperVNames = (job.HyperVMachines ?? new System.Collections.Generic.List<string>())
-				.Where(name => !string.IsNullOrWhiteSpace(name))
-				.Distinct(StringComparer.OrdinalIgnoreCase)
-				.ToArray();
-
-			if (hyperVNames.Length > 0)
-			{
-				return string.Join(", ", hyperVNames);
-			}
-
-			string[] sources = (job.SourcePaths ?? new System.Collections.Generic.List<string>())
-				.Where(path => !string.IsNullOrWhiteSpace(path))
-				.Distinct(StringComparer.OrdinalIgnoreCase)
-				.ToArray();
-
-			if (sources.Length == 0)
-			{
-				return "No source selected";
-			}
-
-			if (sources.Length == 1)
-			{
-				return sources[0];
-			}
-
-			return $"{sources[0]} (+{sources.Length - 1} more)";*/
+			return string.IsNullOrWhiteSpace(SourceDescription)  ? "No Source Found!" : SourceDescription;
 		}
 
 		private static string GetScheduleSummary(BackupJob job)
