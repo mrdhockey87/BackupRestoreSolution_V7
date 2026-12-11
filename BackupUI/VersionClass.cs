@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.76";
+        private static readonly string version_fallback_number = "7.4.13.78";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -67,6 +67,13 @@ namespace SecureServerBackup
 
 
 /*  
+ *  Version 7.4.13.79 Fixed the size and spacing of the job cards in the new BackupTabForm thast rplaces the code
+ *                    that was in MainForm. mdail 12/11/2026
+ *  Version 7.4.13.78 Downgraded System.Management to 8.0.0 for net8.0-windows compatibility and restored WMI
+ *                    physical drive enumeration. mdail 12/11/2026
+ *  Version 7.4.13.77 Replaced the main Backup tab jobs panel with the embedded BackupTabForm and bound JobsControl cards.
+ *                    Added run, edit, delete, clear-running-status, refresh, import, and create-job actions with parent-form centering.
+ *                    mdail 12/11/2026
  *  Version 7.4.13.76 Added Nuget CommunityToolkit.Mvvm, and set the JobsControl to databinding to the
  *                    BackupJob class which now uses the ObservableObject and the JobsControl BindingSource
  *                    to bind the job data to the controls. Also add some of the static methods that the

@@ -26,6 +26,7 @@ namespace SecureServerBackup.WinForms
 		private ActivityManagementForm? activityManagementView;
 		private MountBackupTabForm? mountBackupTabView;
 		private ScheduleManagementForm? scheduleManagementView;
+		private BackupTabForm? backupTabView;
 
 		public MainForm()
 		{
@@ -39,47 +40,8 @@ namespace SecureServerBackup.WinForms
 
 		private void LoadBackupJobs()
 		{
-			// Add a small delay to ensure file writes are flushed
-			System.Threading.Thread.Sleep(100);
-
-			var jobs = jobManager.GetAllJobs();
-			System.Diagnostics.Debug.WriteLine($"[LoadBackupJobs] Loaded {jobs.Count} jobs");
-			foreach (var job in jobs)
-			{
-				System.Diagnostics.Debug.WriteLine($"  - {job.Name}: IsCurrentlyRunning={job.IsCurrentlyRunning}");
-			}
-
-			backupJobsPanel.SuspendLayout();
-
-			Control actionPanel = backupJobsPanel.Controls[0];
-			backupJobsPanel.Controls.Clear();
-			backupJobsPanel.Controls.Add(actionPanel);
-			actionPanel.Width = backupJobsPanel.Width;
-
-			backupJobsPanel.BackColor = WinFormsThemeManager.CardBorderColor;
-
-			foreach (BackupJob job in jobs.OrderBy(job => job.Name))
-			{
-				backupJobsPanel.Controls.Add(CreateBackupJobCard(job));
-			}
-
-			emptyBackupJobsLabel.Visible = jobs.Count == 0;
-			if (jobs.Count == 0)
-			{
-				backupJobsPanel.Controls.Add(emptyBackupJobsLabel);
-			}
-
-			backupJobsPanel.ResumeLayout();
-			ResizeBackupJobCards();
-
-			// Refresh restore/verify/mount lists when backup status changes
-			// This ensures all tabs stay in sync when backups complete
-			LoadRestoreBackups();
-			LoadVerifyBackups();
-			if (mountBackupTabView != null && !mountBackupTabView.IsDisposed)
-			{
-				mountBackupTabView.RefreshAvailableBackups();
-			}
+			EnsureBackupTabLoaded();
+			_ = backupTabView!.RefreshBackupJobs();
 		}
 
 		private Panel CreateBackupJobCard(BackupJob job)
@@ -395,9 +357,7 @@ namespace SecureServerBackup.WinForms
 			verifyBackupsDataGridiew.CellContentClick += VerifyBackupsListView_CellContentClick;
 			restoreBackupsDataGridView.CellContentClick += RestoreBackupsListView_CellContentClick;
 
-			backupJobsPanel.Controls.Clear();
-			backupJobsPanel.Controls.Add(BuildBackupActionPanel());
-			backupJobsPanel.Controls.Add(emptyBackupJobsLabel);
+			EnsureBackupTabLoaded();
 
 			activityTabPanel.Controls.Clear();
 
@@ -471,6 +431,7 @@ namespace SecureServerBackup.WinForms
 		{
 			if (mainTabControl.SelectedTab == backupTabPage)
 			{
+				EnsureBackupTabLoaded();
 				LoadBackupJobs();
 			}
 			else if (mainTabControl.SelectedTab == activityTabPage)
@@ -492,6 +453,46 @@ namespace SecureServerBackup.WinForms
 			else if (mainTabControl.SelectedTab == schedulesTabPage)
 			{
 				EnsureScheduleManagementLoaded();
+			}
+
+			EnsureSelectedTabFits();
+		}
+
+		private void EnsureBackupTabLoaded()
+		{
+			if (backupTabView != null && !backupTabView.IsDisposed && backupTabPage.Controls.Contains(backupTabView))
+			{
+				return;
+			}
+
+			backupTabPage.SuspendLayout();
+			try
+			{
+				backupTabView?.Dispose();
+				backupTabPage.Controls.Clear();
+
+				BackupTabForm childForm = new();
+				childForm.ConfigureForEmbeddedHost(this);
+				childForm.TopLevel = false;
+				childForm.FormBorderStyle = FormBorderStyle.None;
+				childForm.Dock = DockStyle.Fill;
+				childForm.JobsChanged += (_, _) =>
+				{
+					LoadVerifyBackups();
+					LoadRestoreBackups();
+					if (mountBackupTabView != null && !mountBackupTabView.IsDisposed)
+					{
+						mountBackupTabView.RefreshAvailableBackups();
+					}
+				};
+
+				backupTabView = childForm;
+				backupTabPage.Controls.Add(childForm);
+				childForm.Show();
+			}
+			finally
+			{
+				backupTabPage.ResumeLayout();
 			}
 
 			EnsureSelectedTabFits();
@@ -647,6 +648,19 @@ namespace SecureServerBackup.WinForms
 				return new System.Drawing.Size(
 					scheduleManagementView.MinimumSize.Width + schedulesTabPanel.Padding.Horizontal + schedulesTabPage.Padding.Horizontal,
 					scheduleManagementView.MinimumSize.Height + schedulesTabPanel.Padding.Vertical + schedulesTabPage.Padding.Vertical);
+			}
+
+			if (mainTabControl.SelectedTab == backupTabPage && backupTabView != null && !backupTabView.IsDisposed)
+			{
+				System.Drawing.Size hostedSize = backupTabView.MinimumSize;
+				if (hostedSize.Width <= 0 || hostedSize.Height <= 0)
+				{
+					hostedSize = backupTabView.Size;
+				}
+
+				return new System.Drawing.Size(
+					hostedSize.Width + backupTabPage.Padding.Horizontal,
+					hostedSize.Height + backupTabPage.Padding.Vertical);
 			}
 
 			if (mainTabControl.SelectedTab == mountBackupsTabPage && mountBackupTabView != null && !mountBackupTabView.IsDisposed)
@@ -1794,7 +1808,7 @@ namespace SecureServerBackup.WinForms
 
 		private void MainForm_Resize(object? sender, EventArgs e)
 		{
-			ResizeBackupJobCards();
+			backupTabView?.ResizeBackupJobCards();
 			ResizeRestoreColumns();
 			ResizeVerifyColumns();
 		}

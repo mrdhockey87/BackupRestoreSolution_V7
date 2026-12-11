@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.IO;
+using System.Security.Principal;
 using System.ServiceProcess;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -208,6 +209,12 @@ namespace SecureServerBackup.WinForms
 
 		private async Task InstallServiceAsync()
 		{
+			if (!IsRunningAsAdministrator())
+			{
+				CustomDialogService.ShowError(this, "Application is not running elevated. Please restart Secure Server Backup as Administrator.", "Administrator Required");
+				return;
+			}
+
 			string? servicePath = ServiceInstaller.GetServiceExecutablePath();
 			if (string.IsNullOrWhiteSpace(servicePath) || !File.Exists(servicePath))
 			{
@@ -215,7 +222,6 @@ namespace SecureServerBackup.WinForms
 				return;
 			}
 
-			// Show progress dialog
 			using var progressForm = new ServiceInstallationProgressForm();
 			Util.Util.CenterForm(progressForm, this);
 			progressForm.Show(this);
@@ -223,11 +229,11 @@ namespace SecureServerBackup.WinForms
 
 			try
 			{
-				bool installSuccess = await serviceManager.InstallServiceAsync(servicePath);
+				var (installSuccess, installMessage) = await serviceManager.InstallServiceAsync(servicePath);
 				if (!installSuccess)
 				{
 					progressForm.Close();
-					CustomDialogService.ShowError(this, "Failed to install service. Make sure you run as Administrator.", "Error");
+					CustomDialogService.ShowError(this, $"Failed to install service.\n\n{installMessage}", "Error");
 					return;
 				}
 
@@ -236,11 +242,20 @@ namespace SecureServerBackup.WinForms
 
 				bool startSuccess = await serviceManager.StartServiceAsync();
 				progressForm.UpdateStatus(startSuccess ? "Service started successfully!" : "Failed to start service automatically.");
-				await Task.Delay(1500);  // Show final message briefly
+				await Task.Delay(1500);
 
 				progressForm.Close();
 
-				CustomDialogService.Show(this, startSuccess ? "Service installed and started successfully!" : "Service installed successfully, but failed to start automatically.",
+				string message = startSuccess
+					? "Service installed and started successfully!"
+					: "Service installed successfully, but failed to start automatically.";
+
+				if (!string.IsNullOrWhiteSpace(installMessage) && !installMessage.Equals("Service installed successfully.", StringComparison.OrdinalIgnoreCase))
+				{
+					message = $"{message}\n\n{installMessage}";
+				}
+
+				CustomDialogService.Show(this, message,
 					startSuccess ? "Success" : "Partial Success",
 					DialogButtons.OK,
 					startSuccess ? DialogIcon.Success : DialogIcon.Warning);
@@ -255,13 +270,19 @@ namespace SecureServerBackup.WinForms
 
 		private async Task UninstallServiceAsync()
 		{
+			if (!IsRunningAsAdministrator())
+			{
+				CustomDialogService.ShowError(this, "Application is not running elevated. Please restart Secure Server Backup as Administrator.", "Administrator Required");
+				return;
+			}
+
 			if (CustomDialogService.ShowQuestion(this, "Are you sure you want to uninstall the service?", "Confirm Uninstall") != CustomDialogResult.Yes)
 			{
 				return;
 			}
 
-			bool success = await serviceManager.UninstallServiceAsync();
-			CustomDialogService.Show(this, success ? "Service uninstalled successfully." : "Failed to uninstall service. Make sure you run as Administrator.",
+			var (success, message) = await serviceManager.UninstallServiceAsync();
+			CustomDialogService.Show(this, message,
 				success ? "Success" : "Error",
 				DialogButtons.OK,
 				success ? DialogIcon.Success : DialogIcon.Error);
@@ -385,6 +406,20 @@ namespace SecureServerBackup.WinForms
 					job.Schedule.NextRunTime = null;
 					job.Schedule.Enabled = false;
 					break;
+			}
+		}
+
+		private static bool IsRunningAsAdministrator()
+		{
+			try
+			{
+				using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+				WindowsPrincipal principal = new(identity);
+				return principal.IsInRole(WindowsBuiltInRole.Administrator);
+			}
+			catch
+			{
+				return false;
 			}
 		}
 

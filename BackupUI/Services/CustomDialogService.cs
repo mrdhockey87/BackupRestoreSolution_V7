@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Diagnostics.Eventing.Reader;
 using System.Windows.Forms;
 using SecureServerBackup.Enums;
 using SecureServerBackup.WinForms;
@@ -108,9 +109,17 @@ namespace SecureServerBackup.Services
 				dialog.Configure(message, title, buttons, icon);
 
 				// Center the dialog on the owner form
+
 				if (owner is Form ownerForm)
 				{
-					SecureServerBackup.Util.Util.CenterForm(dialog, ownerForm);
+					if (!ownerForm.TopLevel)
+					{
+						SecureServerBackup.Util.Util.CenterForm(dialog, ownerForm.ParentForm);
+					}
+					else 
+					{
+						SecureServerBackup.Util.Util.CenterForm(dialog, ownerForm);
+					}
 				}
 				else if (owner is not null)
 				{

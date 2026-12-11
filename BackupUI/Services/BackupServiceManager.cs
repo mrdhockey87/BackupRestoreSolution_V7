@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.ServiceProcess;
 using System.Threading.Tasks;
 
@@ -99,49 +100,72 @@ namespace SecureServerBackup.Services
             });
         }
 
-        public async Task<bool> InstallServiceAsync(string executablePath)
+        public async Task<(bool success, string message)> InstallServiceAsync(string executablePath)
         {
             return await Task.Run(() =>
             {
                 try
                 {
-                    var startInfo = new System.Diagnostics.ProcessStartInfo
+                    var startInfo = new ProcessStartInfo
                     {
                         FileName = "sc.exe",
                         Arguments = $"create {ServiceName} binPath= \"{executablePath}\" start= auto DisplayName= \"{ServiceDisplayName}\"",
                         UseShellExecute = false,
-                        CreateNoWindow = true,
-                        Verb = "runas"
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        CreateNoWindow = true
                     };
 
-                    using var process = System.Diagnostics.Process.Start(startInfo);
-                    process?.WaitForExit();
-
-                    if (process?.ExitCode == 0)
+                    using var process = Process.Start(startInfo);
+                    if (process == null)
                     {
-                        // Set service description as a separate sc.exe call
-                        var descInfo = new System.Diagnostics.ProcessStartInfo
-                        {
-                            FileName = "sc.exe",
-                            Arguments = $"description {ServiceName} \"{ServiceDescription}\"",
-                            UseShellExecute = false,
-                            CreateNoWindow = true
-                        };
-                        using var descProcess = System.Diagnostics.Process.Start(descInfo);
-                        descProcess?.WaitForExit();
-                        return true;
+                        return (false, "Failed to start sc.exe process.");
                     }
 
-                    return false;
+                    string output = process.StandardOutput.ReadToEnd();
+                    string error = process.StandardError.ReadToEnd();
+                    process.WaitForExit();
+
+                    if (process.ExitCode != 0)
+                    {
+                        return (false, $"sc.exe create failed (ExitCode {process.ExitCode}).\n{output}\n{error}".Trim());
+                    }
+
+                    var descInfo = new ProcessStartInfo
+                    {
+                        FileName = "sc.exe",
+                        Arguments = $"description {ServiceName} \"{ServiceDescription}\"",
+                        UseShellExecute = false,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        CreateNoWindow = true
+                    };
+
+                    using var descProcess = Process.Start(descInfo);
+                    if (descProcess == null)
+                    {
+                        return (true, "Service installed successfully, but failed to update description.");
+                    }
+
+                    string descOutput = descProcess.StandardOutput.ReadToEnd();
+                    string descError = descProcess.StandardError.ReadToEnd();
+                    descProcess.WaitForExit();
+
+                    if (descProcess.ExitCode != 0)
+                    {
+                        return (true, $"Service installed successfully, but description update failed (ExitCode {descProcess.ExitCode}).\n{descOutput}\n{descError}".Trim());
+                    }
+
+                    return (true, "Service installed successfully.");
                 }
-                catch
+                catch (Exception ex)
                 {
-                    return false;
+                    return (false, $"Error installing service: {ex.Message}");
                 }
             });
         }
 
-        public async Task<bool> UninstallServiceAsync()
+        public async Task<(bool success, string message)> UninstallServiceAsync()
         {
             return await Task.Run(async () =>
             {
@@ -149,22 +173,36 @@ namespace SecureServerBackup.Services
                 {
                     await StopServiceAsync();
 
-                    var startInfo = new System.Diagnostics.ProcessStartInfo
+                    var startInfo = new ProcessStartInfo
                     {
                         FileName = "sc.exe",
                         Arguments = $"delete {ServiceName}",
                         UseShellExecute = false,
-                        CreateNoWindow = true,
-                        Verb = "runas"
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        CreateNoWindow = true
                     };
 
-                    using var process = System.Diagnostics.Process.Start(startInfo);
-                    process?.WaitForExit();
-                    return process?.ExitCode == 0;
+                    using var process = Process.Start(startInfo);
+                    if (process == null)
+                    {
+                        return (false, "Failed to start sc.exe process.");
+                    }
+
+                    string output = process.StandardOutput.ReadToEnd();
+                    string error = process.StandardError.ReadToEnd();
+                    process.WaitForExit();
+
+                    if (process.ExitCode != 0)
+                    {
+                        return (false, $"sc.exe delete failed (ExitCode {process.ExitCode}).\n{output}\n{error}".Trim());
+                    }
+
+                    return (true, "Service uninstalled successfully.");
                 }
-                catch
+                catch (Exception ex)
                 {
-                    return false;
+                    return (false, $"Error uninstalling service: {ex.Message}");
                 }
             });
         }

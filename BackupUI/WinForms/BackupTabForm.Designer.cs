@@ -51,7 +51,7 @@
 			tableLayoutPanel1.RowCount = 2;
 			tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 12.1681414F));
 			tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 87.8318558F));
-			tableLayoutPanel1.Size = new System.Drawing.Size(800, 456);
+			tableLayoutPanel1.Size = new System.Drawing.Size(800, 458);
 			tableLayoutPanel1.TabIndex = 0;
 			// 
 			// flowLayoutPanel1
@@ -90,6 +90,7 @@
 			btnNewBackup.TabIndex = 1;
 			btnNewBackup.Text = "New Backup...";
 			btnNewBackup.UseVisualStyleBackColor = false;
+			btnNewBackup.Click += OpenNewBackup;
 			// 
 			// btnImportBackup
 			// 
@@ -104,6 +105,7 @@
 			btnImportBackup.TabIndex = 2;
 			btnImportBackup.Text = "Import Backup...";
 			btnImportBackup.UseVisualStyleBackColor = false;
+			btnImportBackup.Click += OpenImportBackup;
 			// 
 			// btnRefresh
 			// 
@@ -118,6 +120,7 @@
 			btnRefresh.TabIndex = 3;
 			btnRefresh.Text = "Refresh";
 			btnRefresh.UseVisualStyleBackColor = false;
+			btnRefresh.Click += RefreshBackupJobs;
 			// 
 			// flowJobs
 			// 
@@ -125,11 +128,10 @@
 			flowJobs.BackColor = System.Drawing.Color.FromArgb(86, 214, 214);
 			flowJobs.Dock = System.Windows.Forms.DockStyle.Fill;
 			flowJobs.FlowDirection = System.Windows.Forms.FlowDirection.TopDown;
-			flowJobs.Location = new System.Drawing.Point(0, 58);
-			flowJobs.Margin = new System.Windows.Forms.Padding(0, 3, 0, 3);
+			flowJobs.Location = new System.Drawing.Point(0, 55);
+			flowJobs.Margin = new System.Windows.Forms.Padding(0);
 			flowJobs.Name = "flowJobs";
-			flowJobs.Padding = new System.Windows.Forms.Padding(4);
-			flowJobs.Size = new System.Drawing.Size(800, 395);
+			flowJobs.Size = new System.Drawing.Size(800, 403);
 			flowJobs.TabIndex = 1;
 			flowJobs.WrapContents = false;
 			// 
@@ -138,7 +140,7 @@
 			AutoScaleDimensions = new System.Drawing.SizeF(7F, 17F);
 			AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
 			BackColor = System.Drawing.Color.PaleTurquoise;
-			ClientSize = new System.Drawing.Size(800, 456);
+			ClientSize = new System.Drawing.Size(800, 458);
 			Controls.Add(tableLayoutPanel1);
 			Name = "BackupTabForm";
 			Text = "BackupTabForm";
