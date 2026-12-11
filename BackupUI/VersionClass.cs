@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.78";
+        private static readonly string version_fallback_number = "7.4.13.80";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -67,6 +67,8 @@ namespace SecureServerBackup
 
 
 /*  
+ *  
+ *  Version 7.4.13.80 Cleaned code form mainform that had moved to JobControl & BackupTabForm. mdail 12/11/2026
  *  Version 7.4.13.79 Fixed the size and spacing of the job cards in the new BackupTabForm thast rplaces the code
  *                    that was in MainForm. mdail 12/11/2026
  *  Version 7.4.13.78 Downgraded System.Management to 8.0.0 for net8.0-windows compatibility and restored WMI

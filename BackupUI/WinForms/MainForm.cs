@@ -44,152 +44,6 @@ namespace SecureServerBackup.WinForms
 			_ = backupTabView!.RefreshBackupJobs();
 		}
 
-		private Panel CreateBackupJobCard(BackupJob job)
-		{
-			var card = new Panel
-			{
-				Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
-				AutoSize = true,
-				AutoSizeMode = AutoSizeMode.GrowAndShrink,
-				BackColor = WinFormsThemeManager.PanelBackground,
-				Margin = new Padding(0, 0, 0, 12),
-				Padding = new Padding(14),
-				Tag = BackupJobCardTag
-			};
-
-			var root = new TableLayoutPanel
-			{
-				ColumnCount = 2,
-				RowCount = 1,
-				Margin = new Padding(0),
-				AutoSize = true,
-				AutoSizeMode = AutoSizeMode.GrowAndShrink,
-				MinimumSize = new Size(500, 0)  // Will be updated by ResizeBackupJobCards
-			};
-			root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-			root.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-
-			var infoLayout = new TableLayoutPanel
-			{
-				ColumnCount = 2,
-				RowCount = 6,
-				Margin = new Padding(0),
-				AutoSize = true,
-				AutoSizeMode = AutoSizeMode.GrowAndShrink
-			};
-			infoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150F));
-			infoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-			infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-			infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-			infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-			infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-			infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-			infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-			var nameLabel = new Label
-			{
-				Text = job.Name,
-				Font = new Font(Font, System.Drawing.FontStyle.Bold),
-				AutoSize = true,
-				Margin = new Padding(0, 0, 0, 10)
-			};
-			infoLayout.Controls.Add(nameLabel, 0, 0);
-			infoLayout.SetColumnSpan(nameLabel, 2);
-
-			AddInfoRow(infoLayout, 1, "Type:", GetBackupTypeDisplay(job), false);
-			AddInfoRow(infoLayout, 2, "Source:", GetSourceSummary(job), true);
-			AddInfoRow(infoLayout, 3, "Destination:", string.IsNullOrWhiteSpace(job.DestinationPath) ? "No destination selected" : job.DestinationPath, true);
-			AddInfoRow(infoLayout, 4, "Schedule:", GetScheduleSummary(job), false);
-			AddNextRunRow(infoLayout, 5, job);
-
-			var actionsPanel = new FlowLayoutPanel
-			{
-				FlowDirection = System.Windows.Forms.FlowDirection.TopDown,
-				WrapContents = false,
-				AutoSize = true,
-				Margin = new Padding(10, 18, 0, 0)
-			};
-
-			actionsPanel.Controls.Add(CreateJobActionButton("Run Now", WinFormsThemeManager.ButtonBackground, async (_, _) => await RunBackupJobHelper.RunBackupJobAsync(this,	job)));
-			actionsPanel.Controls.Add(CreateJobActionButton("Edit", WinFormsThemeManager.ButtonBackground, (_, _) => EditBackupJob(job)));
-			actionsPanel.Controls.Add(CreateJobActionButton("Delete", WinFormsThemeManager.DangerColor, (_, _) => DeleteBackupJob(job)));
-			if (job.IsCurrentlyRunning)
-			{
-				actionsPanel.Controls.Add(CreateJobActionButton("Clear Running Status", WinFormsThemeManager.WarningColor, (_, _) => ClearJobRunningStatus(job)));
-			}
-
-			root.Controls.Add(infoLayout, 0, 0);
-			root.Controls.Add(actionsPanel, 1, 0);
-
-			card.Controls.Add(root);
-			return card;
-		}
-
-		private static void AddInfoRow(TableLayoutPanel layout, int rowIndex, string labelText, string valueText, bool allowWrap)
-		{
-			var label = new Label
-			{
-				Text = labelText,
-				AutoSize = true,
-				Font = CreateMessageBoxFont(System.Drawing.FontStyle.Regular),
-				Margin = new Padding(0, 0, 8, 8)
-			};
-
-			var value = new Label
-			{
-				Text = valueText,
-				AutoSize = true,
-				Font = CreateMessageBoxFont(System.Drawing.FontStyle.Bold),
-				Margin = new Padding(0, 0, 0, 8),
-				MaximumSize = allowWrap ? new System.Drawing.Size(560, 0) : System.Drawing.Size.Empty
-			};
-
-			layout.Controls.Add(label, 0, rowIndex);
-			layout.Controls.Add(value, 1, rowIndex);
-		}
-
-		private static void AddNextRunRow(TableLayoutPanel layout, int rowIndex, BackupJob job)
-		{
-			var label = new Label
-			{
-				Text = "Next Run:",
-				AutoSize = true,
-				Margin = new Padding(0, 0, 8, 0)
-			};
-
-			var flow = new FlowLayoutPanel
-			{
-				AutoSize = true,
-				WrapContents = false,
-				FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight,
-				Margin = new Padding(0)
-			};
-
-			flow.Controls.Add(new Label
-			{
-				Text = GetNextRunSummary(job),
-				AutoSize = true,
-				Font = CreateMessageBoxFont(System.Drawing.FontStyle.Bold),
-				Margin = new Padding(0, 0, 18, 0)
-			});
-
-			flow.Controls.Add(new Label
-			{
-				Text = "Status:",
-				AutoSize = true,
-				Margin = new Padding(0, 0, 6, 0)
-			});
-
-			flow.Controls.Add(new Label
-			{
-				Text = job.IsCurrentlyRunning ? "Running" : "Idle",
-				AutoSize = true
-			});
-
-			layout.Controls.Add(label, 0, rowIndex);
-			layout.Controls.Add(flow, 1, rowIndex);
-		}
-
 		private static Font GetMessageBoxFont()
 		{
 			Font? font = System.Drawing.SystemFonts.MessageBoxFont ?? System.Drawing.SystemFonts.DefaultFont;
@@ -205,83 +59,6 @@ namespace SecureServerBackup.WinForms
 		{
 			Font font = GetMessageBoxFont();
 			return new Font(font.FontFamily, font.Size, style, font.Unit, font.GdiCharSet, font.GdiVerticalFont);
-		}
-
-		private void EditBackupJob(BackupJob job)
-		{
-			using var form = new BackupNewEditForm(job);
-			Util.Util.CenterForm(form, this);
-			form.ShowDialog(this);
-			LoadBackupJobs();
-			LoadVerifyBackups();
-			LoadRestoreBackups();
-		}
-
-		private void DeleteBackupJob(BackupJob job)
-		{
-			CustomDialogResult result = CustomDialogService.ShowQuestion(this, 
-					$"Are you sure you want to delete the backup job '{job.Name}'?",
-					"Confirm Delete");
-
-			if (result != CustomDialogResult.Yes)
-			{
-				return;
-			}
-
-			try
-			{
-				jobManager.DeleteJob(job.Id);
-				LoadBackupJobs();
-				LoadVerifyBackups();
-				LoadRestoreBackups();
-
-				CustomDialogService.ShowInfo(this,"Backup job deleted successfully.","Success");
-			}
-			catch (Exception ex)
-			{
-				CustomDialogService.ShowInfo(this,$"Failed to delete backup job: {ex.Message}","Delete Error");
-			}
-		}
-
-		private void ClearJobRunningStatus(BackupJob job)
-		{
-			CustomDialogResult result = CustomDialogService.ShowQuestion(this, 
-					$"Clear the running status for job '{job.Name}'? This should only be done if the job is stuck.",
-					"Confirm Clear Running Status");
-
-			if (result != CustomDialogResult.Yes)
-			{
-				return;
-			}
-
-			try
-			{
-				// Get the latest job from the manager to ensure we have the current state
-				var latestJob = jobManager.GetJob(job.Id);
-				if (latestJob == null)
-				{
-					CustomDialogService.ShowInfo(this, $"Job '{job.Name}' not found.", "Error");
-					return;
-				}
-
-				latestJob.IsCurrentlyRunning = false;
-				System.Diagnostics.Debug.WriteLine($"[ClearRunning] Setting job '{latestJob.Name}' IsCurrentlyRunning to false");
-
-				// Use UpdateJob which now loads from file first
-				jobManager.UpdateJob(latestJob);
-				System.Diagnostics.Debug.WriteLine($"[ClearRunning] UpdateJob completed");
-
-				// Force reload from file to ensure we get the saved state
-				LoadBackupJobs();
-				System.Diagnostics.Debug.WriteLine($"[ClearRunning] LoadBackupJobs completed");
-
-				CustomDialogService.ShowInfo(this, "Job running status cleared successfully.", "Success");
-			}
-			catch (Exception ex)
-			{
-				System.Diagnostics.Debug.WriteLine($"[ClearRunning] Exception: {ex.Message}");
-				CustomDialogService.ShowInfo(this, $"Failed to clear running status: {ex.Message}", "Clear Status Error");
-			}
 		}
 
 		public void ShowActivityTab()
@@ -370,61 +147,6 @@ namespace SecureServerBackup.WinForms
 			verifyActionsPanel.Controls.Add(CreateActionButton("Refresh", (_, _) => LoadVerifyBackups()));
 			verifyActionsPanel.Controls.Add(CreateActionButton("Browse .ssb...", (_, _) => BrowseVerifyBackup()));
 			verifyActionsPanel.Controls.Add(CreateActionButton("Verify Selected", async (_, _) => await VerifySelectedBackupAsync()));
-		}
-
-		private Control BuildBackupActionPanel()
-		{
-			var panel = new TableLayoutPanel
-			{
-				AutoSize = false,
-				ColumnCount = 2,
-				RowCount = 1,
-				Margin = new Padding(0, 0, 0, 10),
-				Padding = new Padding(10, 10, 10, 8),
-				BackColor = WinFormsThemeManager.PanelBackground,
-				Dock = DockStyle.Top
-			};
-
-			panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-			panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-
-			var titleLabel = new Label
-			{
-				Text = "Backup Jobs",
-				Font = new Font(Font, System.Drawing.FontStyle.Bold),
-				AutoSize = true,
-				Anchor = AnchorStyles.Left,
-				Margin = new Padding(0, 8, 18, 0)
-			};
-
-			var buttonsPanel = new FlowLayoutPanel
-			{
-				AutoSize = true,
-				WrapContents = false,
-				FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight,
-				Anchor = AnchorStyles.Left,
-				Margin = new Padding(0)
-			};
-
-			buttonsPanel.Controls.Add(CreateHeaderActionButton("New Backup...", (_, _) => OpenNewBackup(), 130));
-			buttonsPanel.Controls.Add(CreateHeaderActionButton("Import Backup...", (_, _) => OpenImportBackup(), 130));
-			buttonsPanel.Controls.Add(CreateHeaderActionButton("Refresh", (_, _) =>
-			{
-				LoadBackupJobs();
-				LoadVerifyBackups();
-				LoadRestoreBackups();
-			}, 100));
-
-			panel.Controls.Add(titleLabel, 0, 0);
-			panel.Controls.Add(buttonsPanel, 1, 0);
-
-			return panel;
-		}
-
-		private void ActivityTabPage_Enter(object? sender, EventArgs e)
-		{
-			EnsureActivityManagementLoaded();
-			EnsureSelectedTabFits();
 		}
 
 		private void MainTabControl_SelectedIndexChanged(object? sender, EventArgs e)
@@ -982,36 +704,6 @@ namespace SecureServerBackup.WinForms
 			await vh.VerifyBackup(this, verifyStatusLabel);
 		}
 
-		private Button CreateHeaderActionButton(string text, EventHandler onClick, int width)
-		{
-			var button = new Button
-			{
-				Text = text,
-				Width = width,
-				Height = 32,
-				Margin = new Padding(0, 0, 10, 0)
-			};
-
-			WinFormsThemeManager.ApplyButtonTheme(button, WinFormsThemeManager.ButtonBackground);
-			button.Click += onClick;
-			return button;
-		}
-
-		private Button CreateJobActionButton(string text, Color backColor, EventHandler onClick)
-		{
-			var button = new Button
-			{
-				Text = text,
-				Width = 130,
-				Height = 34,
-				Margin = new Padding(0, 0, 0, 10)
-			};
-
-			WinFormsThemeManager.ApplyButtonTheme(button, backColor);
-			button.Click += onClick;
-			return button;
-		}
-
 		private void MainTabControl_DrawItem(object? sender, DrawItemEventArgs e)
 		{
 			TabPage page = mainTabControl.TabPages[e.Index];
@@ -1037,108 +729,6 @@ namespace SecureServerBackup.WinForms
 			{
 				tabFont.Dispose();
 			}
-		}
-
-		private void ResizeBackupJobCards()
-		{
-			int width = Math.Max(backupJobsPanel.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 10, 320);
-
-			foreach (Control control in backupJobsPanel.Controls)
-			{
-				if (control is Panel card && string.Equals(card.Tag as string, BackupJobCardTag, StringComparison.Ordinal))
-				{
-					card.MinimumSize = new Size(width, 0);
-					card.MaximumSize = new Size(width, 0);
-					card.Width = width;
-
-					// Also set MinimumSize on the root TableLayoutPanel inside the card
-					if (card.Controls.Count > 0 && card.Controls[0] is TableLayoutPanel root)
-					{
-						root.MinimumSize = new Size(width - card.Padding.Left - card.Padding.Right, 0);
-						root.MaximumSize = new Size(width - card.Padding.Left - card.Padding.Right, 0);
-					}
-				}
-			}
-		}
-
-		private static string GetBackupTypeDisplay(BackupJob job)
-		{
-			return job.Type switch
-			{
-				BackupType.Full => "Full Backup",
-				BackupType.Incremental => "Full then Incremental",
-				BackupType.Differential => "Full then Differential",
-				BackupType.SelectedFilesAndFolders => "Selected Files & Folder",
-				BackupType.CloneToDisk => "Clone to Disk",
-				BackupType.CloneToVirtualDisk => "Clone to Virtual Disk (Hyper-V)",
-				BackupType.CloneHyperVSystem => "Clone Hyper-V System",
-				BackupType.ExportHyperVSystem => "Export Hyper-V System",
-				_ => job.Type.ToString()
-			};
-		}
-
-		private static string GetSourceSummary(BackupJob job)
-		{
-			string SourceDescription;
-			// Source description - CHECK DISK/VOLUME FIRST before FilesAndFolders
-			// This prevents disk paths from being misidentified as file paths
-			if (job.IsHyperVBackup && job.HyperVMachines.Count > 0)
-			{
-				SourceDescription = $"Hyper-V: {string.Join(", ", job.HyperVMachines)}";
-			}
-			else if (job.Target == BackupTarget.Disk)
-			{
-				// Disk backup - show device paths
-				SourceDescription = $"Disk: {string.Join(", ", job.SourcePaths)}";
-			}
-			else if (job.Target == BackupTarget.Volume)
-			{
-				// Volume backup - show volume paths
-				SourceDescription = $"Volume: {string.Join(", ", job.SourcePaths)}";
-			}
-			else if (job.Target == BackupTarget.FilesAndFolders)
-			{
-				// Files & Folders backup - extract drive letters and add suffix
-				var volumeLetters = job.SourcePaths
-					.Select(p => System.IO.Path.GetPathRoot(p)?.TrimEnd('\\'))
-					.Distinct()
-					.Where(v => !string.IsNullOrEmpty(v));
-
-				SourceDescription = $"{string.Join(", ", volumeLetters)} - Files & Folders";
-			}
-			else
-			{
-				// Unknown/fallback - just show paths
-				SourceDescription = string.Join(", ", job.SourcePaths);
-			}
-			return string.IsNullOrWhiteSpace(SourceDescription)  ? "No Source Found!" : SourceDescription;
-		}
-
-		private static string GetScheduleSummary(BackupJob job)
-		{
-			if (job.Schedule == null || !job.Schedule.Enabled)
-			{
-				return "No schedule (manual only)";
-			}
-
-			string timeText = DateTime.Today.Add(job.Schedule.Time).ToString("h:mm tt");
-
-			return job.Schedule.Frequency switch
-			{
-				ScheduleFrequency.Daily => $"Daily at {timeText}",
-				ScheduleFrequency.Weekly => job.Schedule.DaysOfWeek == null || job.Schedule.DaysOfWeek.Count == 0
-					? $"Weekly at {timeText}"
-					: $"Weekly on {string.Join(", ", job.Schedule.DaysOfWeek)} at {timeText}",
-				ScheduleFrequency.Monthly => $"Monthly on day {job.Schedule.DayOfMonth} at {timeText}",
-				ScheduleFrequency.Once => $"Once at {timeText}",
-				_ => "Scheduled"
-			};
-		}
-
-		private static string GetNextRunSummary(BackupJob job)
-		{
-			DateTime? nextRun = job.NextScheduledRun ?? job.Schedule?.NextRunTime;
-			return nextRun.HasValue ? nextRun.Value.ToString("g") : "Not scheduled";
 		}
 
 		private void OpenNewBackup()
@@ -1432,7 +1022,7 @@ namespace SecureServerBackup.WinForms
 				};
 			}
 		}
-
+		/*
 		private async Task<RestoreSelectionContext?> PromptForRestoreSelection(AvailableBackupInfo backup, bool requireAlternateDestination)
 		{
 			while (true)
@@ -1538,7 +1128,7 @@ namespace SecureServerBackup.WinForms
 				SelectedItems = itemForm.SelectedItems
 			};
 			}
-		}
+		}*/
 
 		private bool IsBootRelatedBackup(AvailableBackupInfo backup)
 		{
@@ -1886,27 +1476,6 @@ namespace SecureServerBackup.WinForms
 			SecureServerBackupCommon.BackupEngineInterop.TC_OnStartup();
 
 			base.OnFormClosing(e);
-		}
-
-		/// <summary>
-		/// Fire-and-forget async cleanup when form closes.
-		/// Gets list of active restores from service to skip cleanup of their temp files.
-		/// </summary>
-		private async Task CleanupOnExitAsync()
-		{
-			try
-			{
-				// Let form close immediately without blocking
-				//await Task.Delay(100);
-
-				// Cleanup current session's temp files on background thread
-				//await TempFileCleanupManager.CleanupAsync(sessionId: null);
-			}
-			catch (Exception ex)
-			{
-				System.Diagnostics.Debug.WriteLine($"CleanupOnExitAsync failed: {ex.Message}");
-				//BackupLogger.LogWarning("[MainForm]", "Exit cleanup failed", ex.Message);
-			}
 		}
 
 		private void RestoreBackupsListView_DoubleClick(object? sender, EventArgs e)
