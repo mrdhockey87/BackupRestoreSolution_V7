@@ -121,9 +121,9 @@ namespace SecureServerBackup.WinForms
 			verifyTabPage.BackColor = WinFormsThemeManager.WindowBackground;
 			restoreTabPage.BackColor = WinFormsThemeManager.WindowBackground;
 			schedulesTabPage.BackColor = WinFormsThemeManager.WindowBackground;
-			backupJobsPanel.BackColor = WinFormsThemeManager.PanelBackground;
-			activityTabPanel.BackColor = WinFormsThemeManager.PanelBackground;
-			restoreRootLayout.BackColor = WinFormsThemeManager.PanelBackground;
+			backupJobsPanel.BackColor = WinFormsThemeManager.WindowBackground;
+			activityTabPanel.BackColor = WinFormsThemeManager.WindowBackground;
+			restoreRootLayout.BackColor = WinFormsThemeManager.WindowBackground;
 			versionStatusLabel.Text = "Version: Loading...";
 			restoreStatusLabel.MaximumSize = new System.Drawing.Size(900, 0);
 

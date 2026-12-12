@@ -35,10 +35,12 @@
   <SolutionDir Condition="'$(SolutionDir)' == ''">$(MSBuildThisFileDirectory)</SolutionDir>
 </PropertyGroup>
   
-  <!-- Force override for C++ projects with consistent relative paths -->
+  <!-- Force override for C++ projects with isolated native output paths -->
   <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.vcxproj'">
-    <OutDir>$(ArtifactsBin)$(Configuration)\</OutDir>
-    <IntDir>$(ArtifactsObj)$(MSBuildProjectName)\$(Configuration)\</IntDir>
+    <NativeArtifactsBin>$(SolutionDir)artifacts\native\bin\</NativeArtifactsBin>
+    <NativeArtifactsObj>$(SolutionDir)artifacts\native\obj\</NativeArtifactsObj>
+    <OutDir>$(NativeArtifactsBin)$(Configuration)\</OutDir>
+    <IntDir>$(NativeArtifactsObj)$(MSBuildProjectName)\$(Configuration)\</IntDir>
   </PropertyGroup>
 
   <Target Name="__EchoFinalPaths" BeforeTargets="Build">
@@ -46,41 +48,26 @@
   </Target>
 
   <!-- ================================================================
-       CLEAN RUNTIME CONFIG FILES
+       CLEAN INTERMEDIATE RUNTIME CONFIG FILES
        ================================================================
-       Removes runtime config files during Clean operation
-       This ensures Rebuild always generates fresh configs
+       Keep runtime files in the centralized output folder to avoid
+       launch failures when Visual Studio skips an up-to-date rebuild.
        ================================================================ -->
   <Target Name="CleanRuntimeConfigFiles"
           AfterTargets="Clean"
           Condition="'$(MSBuildProjectExtension)' != '.vcxproj' AND ('$(OutputType)' == 'Exe' OR '$(OutputType)' == 'WinExe')">
 
     <PropertyGroup>
-      <_RuntimeConfigInOutput>$(OutputPath)$(TargetName).runtimeconfig.json</_RuntimeConfigInOutput>
       <_RuntimeConfigInIntermediate>$(IntermediateOutputPath)$(TargetName).runtimeconfig.json</_RuntimeConfigInIntermediate>
-      <_DepsInOutput>$(OutputPath)$(TargetName).deps.json</_DepsInOutput>
       <_DepsInIntermediate>$(IntermediateOutputPath)$(TargetName).deps.json</_DepsInIntermediate>
     </PropertyGroup>
 
-    <Message Importance="High" Text="[CLEAN] Removing runtime config files for $(MSBuildProjectName)..." />
+    <Message Importance="High" Text="[CLEAN] Removing intermediate runtime config files for $(MSBuildProjectName)..." />
 
-    <!-- Delete runtime config from output -->
-    <Delete Files="$(_RuntimeConfigInOutput)" Condition="Exists('$(_RuntimeConfigInOutput)')" />
-    <Message Importance="High" Text="  Deleted: $(_RuntimeConfigInOutput)" Condition="Exists('$(_RuntimeConfigInOutput)')" />
-
-    <!-- Delete runtime config from intermediate -->
     <Delete Files="$(_RuntimeConfigInIntermediate)" Condition="Exists('$(_RuntimeConfigInIntermediate)')" />
-    <Message Importance="High" Text="  Deleted: $(_RuntimeConfigInIntermediate)" Condition="Exists('$(_RuntimeConfigInIntermediate)')" />
-
-    <!-- Delete deps.json from output -->
-    <Delete Files="$(_DepsInOutput)" Condition="Exists('$(_DepsInOutput)')" />
-    <Message Importance="High" Text="  Deleted: $(_DepsInOutput)" Condition="Exists('$(_DepsInOutput)')" />
-
-    <!-- Delete deps.json from intermediate -->
     <Delete Files="$(_DepsInIntermediate)" Condition="Exists('$(_DepsInIntermediate)')" />
-    <Message Importance="High" Text="  Deleted: $(_DepsInIntermediate)" Condition="Exists('$(_DepsInIntermediate)')" />
 
-    <Message Importance="High" Text="[CLEAN] Runtime config cleanup complete" />
+    <Message Importance="High" Text="[CLEAN] Intermediate runtime config cleanup complete" />
   </Target>
 
   <!-- ================================================================
@@ -156,7 +143,7 @@
           DestinationFiles="$(RuntimeConfigInOutput)" 
           SkipUnchangedFiles="false"
           OverwriteReadOnlyFiles="true"
-          Condition="Exists('$(RuntimeConfigInObj)') AND !Exists('$(RuntimeConfigInOutput)')">
+          Condition="Exists('$(RuntimeConfigInObj)')">
       <Output TaskParameter="CopiedFiles" ItemName="RuntimeConfigCopied1"/>
     </Copy>
     <Message Importance="High" Text="  OK Copied runtime config from intermediate" Condition="'@(RuntimeConfigCopied1)' != ''" />
@@ -186,7 +173,7 @@
           DestinationFiles="$(DepsInOutput)" 
           SkipUnchangedFiles="false"
           OverwriteReadOnlyFiles="true"
-          Condition="Exists('$(DepsInObj)') AND !Exists('$(DepsInOutput)')">
+          Condition="Exists('$(DepsInObj)')">
       <Output TaskParameter="CopiedFiles" ItemName="DepsCopied"/>
     </Copy>
     <Message Importance="High" Text="  OK Copied deps.json from intermediate" Condition="'@(DepsCopied)' != ''" />

@@ -16,11 +16,11 @@ namespace SecureServerBackup.Helpers
 {
 	public static class RunBackupJobHelper
 	{
-		public static async Task RunBackupJobAsync(Form owner, BackupJob job)
+		public static async Task<bool> RunBackupJobAsync(Form owner, BackupJob job)
 		{
 			if (!CheckBackupService(owner))
 			{
-				return;
+				return false;
 			}
 
 			CustomDialogResult result = CustomDialogService.ShowQuestion(
@@ -30,7 +30,7 @@ namespace SecureServerBackup.Helpers
 
 			if (result != CustomDialogResult.Yes)
 			{
-				return;
+				return false;
 			}
 
 			try
@@ -46,7 +46,7 @@ namespace SecureServerBackup.Helpers
 
 					var progressWindow = new BackupProgressForm(owner, job.Id, job.Name);
 					progressWindow.Show();
-					return;
+					return true;
 				}
 
 				BackupLogger.LogError(job.Name, "Failed to communicate with Secure Server Backup Service - backup was not started");
@@ -55,6 +55,7 @@ namespace SecureServerBackup.Helpers
 					owner,
 					"Failed to start backup. The service may be busy or not responding.\n\nTry again in a few moments, or restart the Secure Server Backup Service from Windows Services.",
 					"Service Error");
+				return false;
 			}
 			catch (Exception ex)
 			{
@@ -64,6 +65,7 @@ namespace SecureServerBackup.Helpers
 					owner,
 					$"Error starting backup job: {ex.Message}",
 					"Run Backup Error");
+				return false;
 			}
 		}
 

@@ -4,6 +4,7 @@ using SecureServerBackup.Enums;
 using SecureServerBackup.Helpers;
 using SecureServerBackup.Models;
 using SecureServerBackup.Services;
+using SecureServerBackup.WinForms;
 using SecureServerBackupCommon;
 
 using System;
@@ -38,6 +39,8 @@ namespace SecureServerBackup.Controls
 			_owner = owner;
 			Data = job;
 			InitializeComponent();
+			ApplyControlTheme();
+			//this.BackColor = WinFormsThemeManager.WindowBackground;
 			BackupJobCardTag = job.Id.ToString();
 			this.Tag = BackupJobCardTag;
 			lblJobName.DataBindings.Add(nameof(lblJobName.Text), _bindingSource, nameof(BackupJob.Name), true, DataSourceUpdateMode.OnPropertyChanged);
@@ -46,22 +49,62 @@ namespace SecureServerBackup.Controls
 			lblSchedule.DataBindings.Add(nameof(lblSchedule.Text), _bindingSource, nameof(BackupJob.ScheduleSummary), true, DataSourceUpdateMode.OnPropertyChanged);
 			lblNextRun.DataBindings.Add(nameof(lblNextRun.Text), _bindingSource, nameof(BackupJob.NextRunSummary), true, DataSourceUpdateMode.OnPropertyChanged);
 			lblDestination.DataBindings.Add(nameof(lblDestination.Text), _bindingSource, nameof(BackupJob.DestinationPath), true, DataSourceUpdateMode.OnPropertyChanged);
-			lblStatus.DataBindings.Add(nameof(lblStatus.Text), _bindingSource, nameof(BackupJob.IsCurrentlyRunning), true, DataSourceUpdateMode.OnPropertyChanged, "Idle", "Running");
-			btnClearRunningStatus.DataBindings.Add(nameof(Control.Visible), _bindingSource, nameof(BackupJob.IsCurrentlyRunning), true, DataSourceUpdateMode.OnPropertyChanged, nullValue: false);
+			
+			// React to the running flag directly instead of binding Visible.
+			job.PropertyChanged += (_, e) =>
+			{
+				if (e.PropertyName == nameof(BackupJob.IsCurrentlyRunning))
+					ApplyRunningState();
+			};
 
 			btnRunNow.Click += async (_, _) =>
 			{
 				if (Data != null)
 				{
-					await RunBackupJobHelper.RunBackupJobAsync(ResolveOwner(), Data);
+					bool started = await RunBackupJobHelper.RunBackupJobAsync(ResolveOwner(), Data);
+					if (started)
+					{
+						Data.IsCurrentlyRunning = true;
+						_bindingSource.ResetCurrentItem();
+						RefreshCardLayoutForRunningState();
+					}
+
 					JobsChanged?.Invoke(this, EventArgs.Empty);
 				}
 			};
 			btnEdit.Click += (_, _) => EditJob();
 			btnDelete.Click += (_, _) => DeleteJob();
 			btnClearRunningStatus.Click += (_, _) => ClearRunningStatus();
+			//btnClearRunningStatus.VisibleChanged += (_, _) => RefreshCardLayoutForRunningState();
+			ApplyRunningState();
+			RefreshCardLayoutForRunningState();
+		}
+		private void ApplyControlTheme()
+		{
+			BackColor = WinFormsThemeManager.WindowBackground;
+			tableLayoutPanelRoot.BackColor = WinFormsThemeManager.WindowBackground;
+			tableLayoutPanel1.BackColor = WinFormsThemeManager.WindowBackground;
+			tableLayoutPanel2.BackColor = WinFormsThemeManager.WindowBackground;
+			flowLayoutPanel2.BackColor = WinFormsThemeManager.WindowBackground;
+
+			WinFormsThemeManager.ApplyButtonTheme(btnRunNow, WinFormsThemeManager.ButtonBackground);
+			WinFormsThemeManager.ApplyButtonTheme(btnEdit, WinFormsThemeManager.ButtonBackground);
+			WinFormsThemeManager.ApplyButtonTheme(btnDelete, WinFormsThemeManager.DangerColor);
+			WinFormsThemeManager.ApplyButtonTheme(btnClearRunningStatus, WinFormsThemeManager.ButtonBackground);
 		}
 
+		private void ApplyRunningState()
+		{
+			bool running = Data?.IsCurrentlyRunning ?? false;
+			lblStatus.Text = running ? "Running" : "Idle";
+			btnClearRunningStatus.Visible = running;
+			// Run OnLayout on this card so the height is updated now.
+			PerformLayout();
+
+			// If the card is inside a FlowLayoutPanel or TableLayoutPanel, the parent
+			// also needs to re-flow so the cards below move to fit the new height.
+			Parent?.PerformLayout();
+		}
 		public BackupJob? Data
 		{
 			get => _bindingSource.DataSource as BackupJob;
@@ -151,6 +194,14 @@ namespace SecureServerBackup.Controls
 
 				latestJob.IsCurrentlyRunning = false;
 				_jobManager.UpdateJob(latestJob);
+
+				if (Data != null)
+				{
+					Data.IsCurrentlyRunning = false;
+					_bindingSource.ResetCurrentItem();
+					RefreshCardLayoutForRunningState();
+				}
+
 				SecureServerBackup.Services.CustomDialogService.ShowInfo(owner, "Job running status cleared successfully.", "Success");
 				JobsChanged?.Invoke(this, EventArgs.Empty);
 			}
@@ -158,6 +209,18 @@ namespace SecureServerBackup.Controls
 			{
 				SecureServerBackup.Services.CustomDialogService.ShowInfo(owner, $"Failed to clear running status: {ex.Message}", "Clear Status Error");
 			}
+		}
+
+		private void RefreshCardLayoutForRunningState()
+		{
+			if (Parent is FlowLayoutPanel parent)
+			{
+				parent.PerformLayout();
+				parent.Invalidate();
+			}
+
+			PerformLayout();
+			Invalidate(true);
 		}
 
 		protected override void OnLayout(LayoutEventArgs e)

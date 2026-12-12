@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.80";
+        private static readonly string version_fallback_number = "7.4.13.88";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -68,6 +68,23 @@ namespace SecureServerBackup
 
 /*  
  *  
+ *  Version 7.4.13.88 Also set the restore & verify tabs to the same background color as the 
+ *                    backup tab so they all match the requested page tone. mdail 12/13/2026
+ *  Version 7.4.13.87 Set the JobsControl background of all the panels to match the requested page
+ *                    WindowBackground tone. mdail 12/12/2026
+ *  Version 7.4.13.86 Set JobsControl background to WindowBackground so cards match the requested 
+ *                    page background tone. mdail 12/12/2026
+ *  Version 7.4.13.85 Applied WinFormsThemeManager styling to JobsControl and set Delete button to 
+ *                    DangerColor for consistent warning semantics. mdail 12/12/2026
+ *  Version 7.4.13.84 Forced JobsControl to relayout when running-state visibility changes so Clear 
+ *                    Running Status is not clipped below the card edge. mdail 12/12/2026
+ *  Version 7.4.13.83 Fixed the BackupTabForm to properly show running & idle for the IsCurrentlyRunning 
+ *                    property of the BackupJob & try to fix the btnClearRunningStatus visiblity. mdail 12/13/2026
+ *  Version 7.4.13.82 Updated the BackupJob to properly use the mvvm CommunityToolkit ObservableObject and 
+ *                    ObservableProperty attributes to allow the JobsControl to databind to the 
+ *                    BackupJob properties. mdail 12/12/2026
+ *  Version 7.4.13.81 Isolated native output from managed output and hardened runtimeconfig/deps regeneration
+ *                    to prevent false .NET runtime prompts. mdail 12/12/2026
  *  Version 7.4.13.80 Cleaned code form mainform that had moved to JobControl & BackupTabForm. mdail 12/11/2026
  *  Version 7.4.13.79 Fixed the size and spacing of the job cards in the new BackupTabForm thast rplaces the code
  *                    that was in MainForm. mdail 12/11/2026

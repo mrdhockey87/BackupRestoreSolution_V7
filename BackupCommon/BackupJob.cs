@@ -1,15 +1,13 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace SecureServerBackupCommon
 {
-	public class BackupJob : ObservableObject
+	public partial class BackupJob : ObservableObject
 	{
 		public Guid Id { get; set; }
 		public string Name { get; set; } = string.Empty;
@@ -21,8 +19,12 @@ namespace SecureServerBackupCommon
 		public bool IncludeSystemState { get; set; }
 		public bool CompressData { get; set; }
 		public bool VerifyAfterBackup { get; set; }
-		public DateTime? LastRunTime { get; set; }
-		public BackupSchedule? Schedule { get; set; }
+		[ObservableProperty]
+		public DateTime? _lastRunTime;
+		[ObservableProperty]
+		[NotifyPropertyChangedFor(nameof(ScheduleSummary))]
+		[NotifyPropertyChangedFor(nameof(NextRunSummary))]
+		public BackupSchedule? _schedule;
 		public bool IsHyperVBackup { get; set; }
 		public List<string> HyperVMachines { get; set; } = new();
 		
@@ -35,8 +37,11 @@ namespace SecureServerBackupCommon
 		public int ConsecutiveFailures { get; set; } = 0; // Track consecutive backup failures for retry limit
 
 		// Scheduling and execution tracking
-		public DateTime? NextScheduledRun { get; set; } // When this job should next execute (replaces Schedule.NextRunTime)
-		public bool IsCurrentlyRunning { get; set; } = false; // True if backup is currently executing (prevents concurrent runs)
+		[ObservableProperty]
+		[NotifyPropertyChangedFor(nameof(NextRunSummary))]
+		public DateTime? _nextScheduledRun; // When this job should next execute (replaces Schedule.NextRunTime)
+		[ObservableProperty]
+		public bool _isCurrentlyRunning = false; // True if backup is currently executing (prevents concurrent runs)
 
 		// Auto-recovery: Force full backup on next run if incremental/differential verification fails
 		public bool ForceFullBackupOnNextRun { get; set; } = false;

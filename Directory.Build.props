@@ -5,8 +5,8 @@
         ================================================================
                ALL PROJECTS (BackupUI, BackupService, BackupEngine) use this single version.
               Change version HERE and it updates everywhere automatically.
-             Current Version: 7.4.13.80
-               Last Updated: 12/11/2026
+             Current Version: 7.4.13.88
+               Last Updated: 12/12/2026
 
              UPDATE VERSION IN ONE PLACE: Change ProductVersion property below.
              All version properties (Version, AssemblyVersion, FileVersion, 
@@ -14,7 +14,7 @@
              ================================================================ -->
   <PropertyGroup>
     <!-- SINGLE VERSION DEFINITION - Update this value only -->
-    <ProductVersion>7.4.13.80</ProductVersion>
+    <ProductVersion>7.4.13.88</ProductVersion>
 
     <!-- All version properties use the ProductVersion variable -->
     <Version>$(ProductVersion)</Version>
@@ -53,10 +53,12 @@
        - 10.0.26100.0   = Windows 11 24H2 (latest)
        ================================================================ -->
   <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.vcxproj'">
-    <!-- For C++ use OutDir/IntDir, *not* OutputPath -->
-    <OutDir>$(ArtifactsBin)$(Configuration)\</OutDir>
+    <!-- For C++ use isolated native output to avoid cleaning managed runtime files -->
+    <NativeArtifactsBin>$(SolutionDir)artifacts\native\bin\</NativeArtifactsBin>
+    <NativeArtifactsObj>$(SolutionDir)artifacts\native\obj\</NativeArtifactsObj>
+    <OutDir>$(NativeArtifactsBin)$(Configuration)\</OutDir>
     <!-- Keep obj separated per project to avoid collisions -->
-    <IntDir>$(ArtifactsObj)$(MSBuildProjectName)\$(Configuration)\</IntDir>
+    <IntDir>$(NativeArtifactsObj)$(MSBuildProjectName)\$(Configuration)\</IntDir>
     <!-- CENTRALIZED C++ TOOLSET SETTINGS -->
     <PlatformToolset>v145</PlatformToolset>
     <!-- Specific Windows 10 SDK for broad compatibility -->

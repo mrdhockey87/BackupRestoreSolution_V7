@@ -67,7 +67,7 @@ namespace SecureServerBackup.WinForms
 			JobsChanged?.Invoke(this, EventArgs.Empty);
 		}
 
-		private async void RefreshBackupJobs(object sender, EventArgs e)
+		public async void RefreshBackupJobs(object sender, EventArgs e)
 		{
 			await LoadBackupJobs();
 			JobsChanged?.Invoke(this, EventArgs.Empty);
@@ -109,10 +109,9 @@ namespace SecureServerBackup.WinForms
 				JobsControl card = CreateBackupJobCard(job);
 				card.JobsChanged += (_, _) =>
 				{
-					_ = LoadBackupJobs();
-					JobsChanged?.Invoke(this, EventArgs.Empty);
+					_ = RefreshBackupJobs();
 				};
-				card.Margin = new Padding(0,5,0,5);
+				card.Margin = new Padding(4,4,4,0);
 				flowJobs.Controls.Add(card);
 			}
 			if(jobs.Count == 0)
@@ -158,7 +157,9 @@ namespace SecureServerBackup.WinForms
 		public void ResizeBackupJobCards()
 		{
 			int parentWidth = this.Width;
-			int width = Math.Max(flowJobs.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 20, parentWidth);
+			//int width = Math.Max(flowJobs.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 20, parentWidth);
+			int scrollBarWidth = SystemInformation.VerticalScrollBarWidth/2;
+			int width = flowJobs.ClientSize.Width - scrollBarWidth; // SystemInformation.VerticalScrollBarWidth;
 			System.Diagnostics.Debug.WriteLine($"width  - {width}");
 
 			foreach (Control control in flowJobs.Controls)
