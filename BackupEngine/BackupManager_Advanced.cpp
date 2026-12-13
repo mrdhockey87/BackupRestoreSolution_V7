@@ -422,6 +422,7 @@ namespace {
 extern "C" BACKUPENGINE_API int BackupFiles(
     const wchar_t* sourcePath,
     const wchar_t* destPath,
+    bool compress,
     const wchar_t** userExclusions,
     int userExclusionCount,
     ProgressCallback callback,

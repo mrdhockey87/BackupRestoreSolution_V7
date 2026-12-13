@@ -40,7 +40,7 @@ namespace {
         return static_cast<DWORD>((xml.length() + 1) * sizeof(wchar_t));
     }
 
-    HANDLE OpenWimArchiveForFileBackup(const std::wstring& wimPath, DWORD* creationResult) {
+    HANDLE OpenWimArchiveForFileBackup(const std::wstring& wimPath, bool compress, DWORD* creationResult) {
         if (fs::exists(wimPath)) {
             return WIMCreateFile(
                 wimPath.c_str(),
@@ -52,12 +52,13 @@ namespace {
         }
 
         DWORD localCreationResult = 0;
+        DWORD compressionType = compress ? WIM_COMPRESS_LZMS : WIM_COMPRESS_NONE;
         HANDLE hWim = WIMCreateFile(
             wimPath.c_str(),
             WIM_GENERIC_WRITE,
             WIM_CREATE_NEW,
             WIM_FLAG_VERIFY | WIM_FLAG_SHARE_WRITE,
-            WIM_COMPRESS_LZMS,
+            compressionType,
             &localCreationResult);
 
         if (creationResult != nullptr) {
@@ -344,6 +345,7 @@ extern "C" {
         const wchar_t* destPath,
         const wchar_t** includePaths,
         int includePathCount,
+        bool compress,
         const wchar_t** userExclusions,
         int userExclusionCount,
         ProgressCallback callback,
@@ -402,7 +404,7 @@ extern "C" {
 
             // Create or open WIM file for backup
             DWORD creationResult = 0;
-            HANDLE hWim = OpenWimArchiveForFileBackup(wimPath, &creationResult);
+            HANDLE hWim = OpenWimArchiveForFileBackup(wimPath, compress, &creationResult);
 
             if (!hWim || hWim == INVALID_HANDLE_VALUE) {
                 DWORD error = ::GetLastError();
@@ -611,6 +613,7 @@ extern "C" {
     BACKUPENGINE_API int BackupFiles(
         const wchar_t* sourcePath,
         const wchar_t* destPath,
+        bool compress,
         const wchar_t** userExclusions,
         int userExclusionCount,
         ProgressCallback callback,
@@ -620,6 +623,7 @@ extern "C" {
             destPath,
             nullptr,
             0,
+            compress,
             userExclusions,
             userExclusionCount,
             callback,
@@ -629,6 +633,7 @@ extern "C" {
     BACKUPENGINE_API int BackupFilesBySelections(
         const wchar_t* sourceRoot,
         const wchar_t* destPath,
+        bool compress,
         const wchar_t** includePaths,
         int includePathCount,
         const wchar_t** userExclusions,
@@ -640,6 +645,7 @@ extern "C" {
             destPath,
             includePaths,
             includePathCount,
+            compress,
             userExclusions,
             userExclusionCount,
             callback,

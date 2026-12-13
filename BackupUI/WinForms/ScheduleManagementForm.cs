@@ -265,6 +265,7 @@ namespace SecureServerBackup.WinForms
 
 			BackupLogger.LogInfo(job.Name, "Service accepted backup request - backup is starting");
 			var progressForm = new BackupProgressForm(this, job.Id, job.Name);
+			Util.Util.CenterForm(progressForm, this.Parent?.FindForm());
 			progressForm.Show(this);
 		}
 

@@ -27,6 +27,7 @@ namespace SecureServerBackupCommon
 		public static extern int BackupFiles(
 			string sourcePath,
 			string destPath,
+			[MarshalAs(UnmanagedType.I1)] bool compress,
 			[MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPWStr)] string[]? userExclusions,
 			int userExclusionCount,
 			ProgressCallback? callback,
@@ -36,6 +37,7 @@ namespace SecureServerBackupCommon
 		public static extern int BackupFilesBySelections(
 			string sourceRoot,
 			string destPath,
+			[MarshalAs(UnmanagedType.I1)] bool compress,
 			[MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPWStr)] string[] includePaths,
 			int includePathCount,
 			[MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPWStr)] string[]? userExclusions,

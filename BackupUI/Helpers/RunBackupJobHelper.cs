@@ -44,8 +44,9 @@ namespace SecureServerBackup.Helpers
 				{
 					BackupLogger.LogInfo(job.Name, "Service accepted backup request - backup is starting");
 
-					var progressWindow = new BackupProgressForm(owner, job.Id, job.Name);
-					progressWindow.Show();
+					var progressForm = new BackupProgressForm(owner, job.Id, job.Name);
+					Util.Util.CenterForm(progressForm, owner.Parent?.FindForm());// progressForm.ParentForm);
+					progressForm.Show();
 					return true;
 				}
 

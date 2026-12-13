@@ -28,6 +28,7 @@ namespace SecureServerBackup.WinForms
 		public BackupProgressForm(Form _owner, Guid jobId, string jobName)
 		{
 			owner = _owner;
+			TopMost = true;
 			this.jobId = jobId;
 			this.jobName = jobName;
 			StartPosition = FormStartPosition.CenterParent;

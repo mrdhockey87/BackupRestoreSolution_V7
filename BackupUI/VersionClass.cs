@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.88";
+        private static readonly string version_fallback_number = "7.4.13.92";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -67,7 +67,16 @@ namespace SecureServerBackup
 
 
 /*  
+ *  Note: It is passing the compress, however I am not suer it is working correctly as I have tested it and file size did not change. mdail 12/13/2026
+ *  Note: I still need to implentent the file&folder with multi restore points as it does not work correctly now. mdail 12/13/2026
  *  
+ *  Version 7.4.13.92 Themed DataGridView button columns so Mount/Unmount, Verify, and Restore grid
+ *                    actions render with the WinForms turquoise button styling. mdail 12/13/2026
+ *  Version 7.4.13.91 Removed the very pale turquoise background color by changing it to a 
+ *                    darker turquoise. mdail 12/13/2026
+ *  Version 7.4.13.90 Fixed the backup progress form centering on the proper parent form. mdail 12/13/2026
+ *  Version 7.4.13.89 Updated BackupExecutor and native backup engine signatures so file/folder backups
+ *                    honor job.CompressData for full and fallback backup flows. mdail 12/13/2026
  *  Version 7.4.13.88 Also set the restore & verify tabs to the same background color as the 
  *                    backup tab so they all match the requested page tone. mdail 12/13/2026
  *  Version 7.4.13.87 Set the JobsControl background of all the panels to match the requested page

@@ -13,7 +13,7 @@ namespace SecureServerBackup.WinForms
 		internal static Color DarkTurquoise => ColorTranslator.FromHtml("#009A9C");
 		internal static Color MediumTurquoise => ColorTranslator.FromHtml("#48D1CC");
 		internal static Color LightTurquoise => ColorTranslator.FromHtml("#AFEEEE");
-		internal static Color VeryLightTurquoise => ColorTranslator.FromHtml("#E0F7F7");
+		internal static Color VeryLightTurquoise => ColorTranslator.FromHtml("#AFEEEE");
 		internal static Color ButtonBackground => ColorTranslator.FromHtml("#008B8B");
 		internal static Color ButtonForeground => Color.Black;
 		internal static Color ButtonHover => ColorTranslator.FromHtml("#20B2AA");
@@ -25,7 +25,7 @@ namespace SecureServerBackup.WinForms
 		internal static Color SuccessText => ColorTranslator.FromHtml("#006400");
 		internal static Color InfoText => ColorTranslator.FromHtml("#000080");
 		internal static Color WindowBackground => ColorTranslator.FromHtml("#AFEEEE");//F5FFFF");
-		internal static Color PanelBackground => ColorTranslator.FromHtml("#E0F7F7");
+		internal static Color PanelBackground => ColorTranslator.FromHtml("#AFEEEE");
 		internal static Color AlternateRowBackground => ColorTranslator.FromHtml("#5F9EA0");
 		internal static Color HeaderBackground => ColorTranslator.FromHtml("#B0E0E6");
 		internal static Color StatusBarBackground => ColorTranslator.FromHtml("#AFEEEE");
@@ -36,7 +36,7 @@ namespace SecureServerBackup.WinForms
 		internal static Color SuccessBackground => ColorTranslator.FromHtml("#E6F4EA");
 		internal static Color WarningBackground => ColorTranslator.FromHtml("#FFF8DC");
 		internal static Color ErrorBackground => ColorTranslator.FromHtml("#FFE4E1");
-		internal static Color InfoBackground => ColorTranslator.FromHtml("#E0F7F7");
+		internal static Color InfoBackground => ColorTranslator.FromHtml("#AFEEEE");
 		internal static Color HelpHeaderBackground => ColorTranslator.FromHtml("#2C3E50");
 		internal static Color CardBorderColor => ColorTranslator.FromHtml("#56D6D6");
 		internal static Color DangerColor => ColorTranslator.FromHtml("#8B0000");
@@ -391,6 +391,20 @@ namespace SecureServerBackup.WinForms
 			dataGridView.DefaultCellStyle.SelectionForeColor = SelectionForeground;
 			dataGridView.AlternatingRowsDefaultCellStyle.BackColor = AlternateRowBackground;
 			dataGridView.AlternatingRowsDefaultCellStyle.ForeColor = PrimaryText;
+
+			foreach (DataGridViewColumn column in dataGridView.Columns)
+			{
+				if (column is not DataGridViewButtonColumn buttonColumn)
+				{
+					continue;
+				}
+
+				buttonColumn.FlatStyle = FlatStyle.Flat;
+				buttonColumn.DefaultCellStyle.BackColor = ButtonBackground;
+				buttonColumn.DefaultCellStyle.ForeColor = GetButtonForeground(ButtonBackground);
+				buttonColumn.DefaultCellStyle.SelectionBackColor = GetPressedColor(ButtonBackground);
+				buttonColumn.DefaultCellStyle.SelectionForeColor = GetButtonForeground(ButtonBackground);
+			}
 		}
 
 		internal static void ApplyButtonTheme(Button button, Color backColor)

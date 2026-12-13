@@ -144,7 +144,8 @@ namespace SecureServerBackup.WinForms
 
 		private JobsControl CreateBackupJobCard(BackupJob job)
 		{
-			JobsControl jobCard = new(job, this.ParentForm);
+			Form? mainForm = this.ParentForm;
+			JobsControl jobCard = new(job, mainForm);
 			return jobCard;
 		}
 

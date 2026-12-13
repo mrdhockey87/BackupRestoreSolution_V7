@@ -913,6 +913,7 @@ namespace SecureServerBackupService
 
 		[DllImport(DllName, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
 		private static extern int BackupFiles(string sourcePath, string destPath,
+			[MarshalAs(UnmanagedType.I1)] bool compress,
 			[MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPWStr)] string[] userExclusions,
 			int userExclusionCount, ProgressCallback? callback, LogCallback? logCallback);
 
@@ -920,6 +921,7 @@ namespace SecureServerBackupService
 		private static extern int BackupFilesBySelections(
 			string sourceRoot,
 			string destPath,
+			[MarshalAs(UnmanagedType.I1)] bool compress,
 			[MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPWStr)] string[] includePaths,
 			int includePathCount,
 			[MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPWStr)] string[] userExclusions,
@@ -1877,7 +1879,7 @@ namespace SecureServerBackupService
 					else
 					{
 						logger?.Invoke($"Backing up files: {sourcePath}");
-						result = BackupFiles(sourcePath, destPath, exclusionsArray, exclusionCount, progressCallback, logCallback);
+						result = BackupFiles(sourcePath, destPath, job.CompressData, exclusionsArray, exclusionCount, progressCallback, logCallback);
 					}
 					break;
 
@@ -1938,11 +1940,11 @@ namespace SecureServerBackupService
 						if (job.Target == BackupTarget.Volume)
 						{
 							result = BackupVolume(sourcePath, destPath, job.IncludeSystemState, job.CompressData,
-												exclusionsArray, exclusionCount, progressCallback, logCallback);
+											exclusionsArray, exclusionCount, progressCallback, logCallback);
 						}
 						else
 						{
-							result = BackupFiles(sourcePath, destPath, exclusionsArray, exclusionCount, progressCallback, logCallback);
+							result = BackupFiles(sourcePath, destPath, job.CompressData, exclusionsArray, exclusionCount, progressCallback, logCallback);
 						}
 					}
 					else
@@ -2012,11 +2014,11 @@ namespace SecureServerBackupService
 						if (job.Target == BackupTarget.Volume)
 						{
 							result = BackupVolume(sourcePath, destPath, job.IncludeSystemState, job.CompressData,
-												exclusionsArray, exclusionCount, progressCallback, logCallback);
+											exclusionsArray, exclusionCount, progressCallback, logCallback);
 						}
 						else
 						{
-							result = BackupFiles(sourcePath, destPath, exclusionsArray, exclusionCount, progressCallback, logCallback);
+							result = BackupFiles(sourcePath, destPath, job.CompressData, exclusionsArray, exclusionCount, progressCallback, logCallback);
 						}
 					}
 					else
@@ -2080,6 +2082,7 @@ namespace SecureServerBackupService
 			return BackupFilesBySelections(
 				sourceRoot,
 				destPath,
+				job.CompressData,
 				resolvedIncludePaths,
 				resolvedIncludePaths.Length,
 				exclusionsArray,
