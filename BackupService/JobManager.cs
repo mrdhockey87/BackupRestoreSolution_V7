@@ -273,6 +273,38 @@ namespace SecureServerBackupService
             }
         }
 
+        private static List<BackupJob> DeserializeJobsWithCompressionFallback(string json)
+        {
+            using JsonDocument doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return JsonSerializer.Deserialize<List<BackupJob>>(json) ?? [];
+            }
+
+            List<BackupJob> parsedJobs = [];
+            foreach (JsonElement element in doc.RootElement.EnumerateArray())
+            {
+                BackupJob? job = element.Deserialize<BackupJob>();
+                if (job == null)
+                {
+                    continue;
+                }
+
+                bool hasCompressData = element.TryGetProperty(nameof(BackupJob.CompressData), out _);
+                if (!hasCompressData &&
+                    element.TryGetProperty(nameof(BackupJob.UseCompression), out JsonElement legacyUseCompression) &&
+                    (legacyUseCompression.ValueKind == JsonValueKind.True || legacyUseCompression.ValueKind == JsonValueKind.False))
+                {
+                    job.CompressData = legacyUseCompression.GetBoolean();
+                }
+
+                job.UseCompression = job.CompressData;
+                parsedJobs.Add(job);
+            }
+
+            return parsedJobs;
+        }
+
         private void LoadJobs()
         {
             ExecuteWithJobsFileLock(() =>
@@ -282,7 +314,7 @@ namespace SecureServerBackupService
                     if (File.Exists(JobsFilePath))
                     {
                         var json = File.ReadAllText(JobsFilePath);
-                        jobs = JsonSerializer.Deserialize<List<BackupJob>>(json) ?? [];
+                        jobs = DeserializeJobsWithCompressionFallback(json);
                     }
                     else
                     {

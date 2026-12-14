@@ -17,7 +17,7 @@ namespace SecureServerBackupCommon
 		public List<string> SelectedFilesSourceRoots { get; set; } = new();
 		public string DestinationPath { get; set; } = string.Empty;
 		public bool IncludeSystemState { get; set; }
-		public bool CompressData { get; set; }
+		public bool CompressData { get; set; } = true;
 		public bool VerifyAfterBackup { get; set; }
 		[ObservableProperty]
 		public DateTime? _lastRunTime;

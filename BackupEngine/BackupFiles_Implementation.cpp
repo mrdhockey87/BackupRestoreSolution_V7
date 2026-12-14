@@ -41,18 +41,18 @@ namespace {
     }
 
     HANDLE OpenWimArchiveForFileBackup(const std::wstring& wimPath, bool compress, DWORD* creationResult) {
+        DWORD compressionType = compress ? WIM_COMPRESS_LZMS : WIM_COMPRESS_NONE;
         if (fs::exists(wimPath)) {
             return WIMCreateFile(
                 wimPath.c_str(),
                 WIM_GENERIC_READ | WIM_GENERIC_WRITE,
                 WIM_OPEN_EXISTING,
                 0,
-                0,
+                compressionType,
                 nullptr);
         }
 
         DWORD localCreationResult = 0;
-        DWORD compressionType = compress ? WIM_COMPRESS_LZMS : WIM_COMPRESS_NONE;
         HANDLE hWim = WIMCreateFile(
             wimPath.c_str(),
             WIM_GENERIC_WRITE,
@@ -348,6 +348,7 @@ extern "C" {
         bool compress,
         const wchar_t** userExclusions,
         int userExclusionCount,
+        int maxHistoryRuns,
         ProgressCallback callback,
         LogCallback logCallback) {
 
@@ -403,16 +404,30 @@ extern "C" {
             }
 
             // Create or open WIM file for backup
+            DWORD desiredCompressionType = compress ? WIM_COMPRESS_LZMS : WIM_COMPRESS_NONE;
+            bool archiveExistedBeforeOpen = fs::exists(wimPath);
             DWORD creationResult = 0;
             HANDLE hWim = OpenWimArchiveForFileBackup(wimPath, compress, &creationResult);
 
             if (!hWim || hWim == INVALID_HANDLE_VALUE) {
                 DWORD error = ::GetLastError();
-                std::wstring errorMsg = L"Failed to open backup archive: " + wimPath + 
-                                       L" (Error: " + std::to_wstring(error) + L")";
+                std::wstring errorMsg = L"Failed to open backup archive: " + wimPath +
+                    L" (Error: " + std::to_wstring(error) + L")";
                 SetLastErrorMessage(errorMsg);
                 if (logCallback) logCallback(3, L"Failed to open WIM file", errorMsg.c_str());
                 return -4;
+            }
+
+            bool recompressRequested = false;
+            if (archiveExistedBeforeOpen) {
+                WIM_INFO wimInfo = {};
+                wcsncpy_s(wimInfo.WimPath, MAX_PATH, wimPath.c_str(), _TRUNCATE);
+                if (WIMGetAttributes(hWim, &wimInfo, sizeof(WIM_INFO))) {
+                    recompressRequested = (wimInfo.CompressionType != desiredCompressionType);
+                }
+                else if (logCallback) {
+                    logCallback(2, L"Unable to read existing archive compression metadata", L"Proceeding without compression-mismatch detection.");
+                }
             }
 
             if (callback) {
@@ -473,7 +488,7 @@ extern "C" {
             // Capture the source into WIM
             HANDLE hImage = WIMCaptureImage(hWim, capturePath.c_str(), 0);
 
-            // Unregister callback
+            // Unregister callback as soon as capture stage is complete
             WIMUnregisterMessageCallback(hWim, reinterpret_cast<FARPROC>(FileBackupCallback));
 
             if (!hImage || hImage == INVALID_HANDLE_VALUE) {
@@ -486,15 +501,175 @@ extern "C" {
                 return -5;
             }
 
+            if (hImage != INVALID_HANDLE_VALUE) {
+                WIMCloseHandle(hImage);
+                hImage = INVALID_HANDLE_VALUE;
+            }
+
+            int retentionRuns = maxHistoryRuns;
+            if (retentionRuns < 1) {
+                retentionRuns = 1;
+                if (logCallback) {
+                    logCallback(2, L"Invalid maxHistoryRuns value", L"maxHistoryRuns must be at least 1. Defaulting to 1.");
+                }
+            }
+
             if (callback) {
-                callback(90, L"Setting backup metadata...");
+                callback(88, L"Applying backup history retention...");
+            }
+
+            // Prune oldest indexes if count exceeds configured history runs.
+            DWORD imageCount = WIMGetImageCount(hWim);
+            bool pruned = false;
+            DWORD pruneTarget = imageCount > static_cast<DWORD>(retentionRuns)
+                ? (imageCount - static_cast<DWORD>(retentionRuns))
+                : 0;
+            DWORD prunedCount = 0;
+
+            while (imageCount > static_cast<DWORD>(retentionRuns)) {
+                // Index 1 is always the oldest snapshot
+                if (!WIMDeleteImage(hWim, 1)) {
+                    DWORD deleteError = ::GetLastError();
+                    WIMCloseHandle(hWim);
+
+                    std::wstring errorMsg = L"Failed to prune old backup history (Error: " + std::to_wstring(deleteError) + L")";
+                    SetLastErrorMessage(errorMsg);
+                    if (logCallback) logCallback(3, L"Failed to prune backup history", errorMsg.c_str());
+                    return -5;
+                }
+
+                imageCount--;
+                pruned = true;
+                prunedCount++;
+
+                if (callback && pruneTarget > 0) {
+                    int pruneProgress = 88 + static_cast<int>((prunedCount * 4) / pruneTarget);
+                    std::wstring pruneMessage = L"Pruning old backup runs (" + std::to_wstring(prunedCount) + L"/" + std::to_wstring(pruneTarget) + L")...";
+                    callback(pruneProgress, pruneMessage.c_str());
+                }
+            }
+
+            bool compactArchive = pruned || recompressRequested;
+
+            if (callback) {
+                if (pruned && recompressRequested) {
+                    callback(92, L"Compacting backup archive after prune and compression update...");
+                }
+                else if (pruned) {
+                    callback(92, L"Compacting backup archive after prune...");
+                }
+                else if (recompressRequested) {
+                    callback(92, L"Applying updated compression setting to backup archive...");
+                }
+                else {
+                    callback(92, L"No prune or compression change needed. Continuing backup finalization...");
+                }
+            }
+
+            // Optional compact pass to reclaim space after pruning or apply updated compression setting.
+            if (compactArchive) {
+                std::wstring compactPath = wimPath + L".tmp";
+                DWORD compressionType = desiredCompressionType;
+                HANDLE hCompact = WIMCreateFile(
+                    compactPath.c_str(),
+                    WIM_GENERIC_WRITE,
+                    WIM_CREATE_ALWAYS,
+                    WIM_FLAG_VERIFY | WIM_FLAG_SHARE_WRITE,
+                    compressionType,
+                    nullptr);
+
+                if (!hCompact || hCompact == INVALID_HANDLE_VALUE) {
+                    DWORD compactCreateError = ::GetLastError();
+                    WIMCloseHandle(hWim);
+
+                    std::wstring errorMsg = L"Failed to create compacted backup archive (Error: " + std::to_wstring(compactCreateError) + L")";
+                    SetLastErrorMessage(errorMsg);
+                    if (logCallback) logCallback(3, L"Failed to create compact archive", errorMsg.c_str());
+                    return -5;
+                }
+
+                wchar_t workTempPath[MAX_PATH] = {};
+                if (GetTempPathW(MAX_PATH, workTempPath) > 0) {
+                    WIMSetTemporaryPath(hWim, workTempPath);
+                    WIMSetTemporaryPath(hCompact, workTempPath);
+                }
+
+                DWORD remaining = WIMGetImageCount(hWim);
+                for (DWORD idx = 1; idx <= remaining; ++idx) {
+                    HANDLE hImageToExport = WIMLoadImage(hWim, idx);
+                    if (!hImageToExport || hImageToExport == INVALID_HANDLE_VALUE) {
+                        DWORD loadError = ::GetLastError();
+                        WIMCloseHandle(hCompact);
+                        WIMCloseHandle(hWim);
+                        DeleteFileW(compactPath.c_str());
+
+                        std::wstring errorMsg = L"Failed to load image for archive compaction (Error: " + std::to_wstring(loadError) + L")";
+                        SetLastErrorMessage(errorMsg);
+                        if (logCallback) logCallback(3, L"Failed to load image for compact export", errorMsg.c_str());
+                        return -5;
+                    }
+
+                    if (!WIMExportImage(hImageToExport, hCompact, 0)) {
+                        DWORD exportError = ::GetLastError();
+                        WIMCloseHandle(hImageToExport);
+                        WIMCloseHandle(hCompact);
+                        WIMCloseHandle(hWim);
+                        DeleteFileW(compactPath.c_str());
+
+                        std::wstring errorMsg = L"Failed to export image while compacting archive (Error: " + std::to_wstring(exportError) + L")";
+                        SetLastErrorMessage(errorMsg);
+                        if (logCallback) logCallback(3, L"Failed to export image for compact archive", errorMsg.c_str());
+                        return -5;
+                    }
+
+                    WIMCloseHandle(hImageToExport);
+
+                    if (callback && remaining > 0) {
+                        int compactProgress = 92 + static_cast<int>((idx * 4) / remaining);
+                        std::wstring compactMessage = L"Compacting backup archive (" + std::to_wstring(idx) + L"/" + std::to_wstring(remaining) + L")...";
+                        callback(compactProgress, compactMessage.c_str());
+                    }
+                }
+
+                WIMCloseHandle(hCompact);
+                WIMCloseHandle(hWim);
+
+                if (!MoveFileExW(compactPath.c_str(), wimPath.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+                    DWORD moveError = ::GetLastError();
+                    DeleteFileW(compactPath.c_str());
+
+                    std::wstring errorMsg = L"Failed to replace archive with compacted archive (Error: " + std::to_wstring(moveError) + L")";
+                    SetLastErrorMessage(errorMsg);
+                    if (logCallback) logCallback(3, L"Failed to replace archive after compaction", errorMsg.c_str());
+                    return -5;
+                }
+
+                if (callback) {
+                    callback(96, pruned
+                        ? L"Archive compaction complete."
+                        : L"Compression setting applied successfully.");
+                }
+
+                DWORD reopenResult = 0;
+                hWim = OpenWimArchiveForFileBackup(wimPath, compress, &reopenResult);
+                if (!hWim || hWim == INVALID_HANDLE_VALUE) {
+                    DWORD reopenError = ::GetLastError();
+                    std::wstring errorMsg = L"Failed to reopen archive after compaction (Error: " + std::to_wstring(reopenError) + L")";
+                    SetLastErrorMessage(errorMsg);
+                    if (logCallback) logCallback(3, L"Failed to reopen archive after compaction", errorMsg.c_str());
+                    return -5;
+                }
+            }
+
+            if (callback) {
+                callback(97, L"Setting backup metadata...");
             }
 
             // Set image metadata
             std::wstring sourcePathStr = sourcePath;
             size_t lastSlash = sourcePathStr.find_last_of(L"\\/");
-            std::wstring imageName = (lastSlash != std::wstring::npos) 
-                ? sourcePathStr.substr(lastSlash + 1) 
+            std::wstring imageName = (lastSlash != std::wstring::npos)
+                ? sourcePathStr.substr(lastSlash + 1)
                 : sourcePathStr;
 
             if (imageName.empty()) {
@@ -507,9 +682,9 @@ extern "C" {
                 ? imageName
                 : BackupEngine::Common::GetCurrentJobName();
             std::wstring sanitizedImageName = SanitizeXmlName(imageName);
-            wchar_t tempPath[MAX_PATH] = {};
-            if (GetTempPathW(MAX_PATH, tempPath)) {
-                WIMSetTemporaryPath(hWim, tempPath);
+            wchar_t workTempPath[MAX_PATH] = {};
+            if (GetTempPathW(MAX_PATH, workTempPath) > 0) {
+                WIMSetTemporaryPath(hWim, workTempPath);
             }
 
             int imageIndex = WIMGetImageCount(hWim);
@@ -616,6 +791,7 @@ extern "C" {
         bool compress,
         const wchar_t** userExclusions,
         int userExclusionCount,
+        int	maxHistoryRuns,
         ProgressCallback callback,
         LogCallback logCallback) {
         return BackupFilesCore(
@@ -626,6 +802,7 @@ extern "C" {
             compress,
             userExclusions,
             userExclusionCount,
+            maxHistoryRuns,
             callback,
             logCallback);
     }
@@ -638,6 +815,7 @@ extern "C" {
         int includePathCount,
         const wchar_t** userExclusions,
         int userExclusionCount,
+        int	maxHistoryRuns,
         ProgressCallback callback,
         LogCallback logCallback) {
         return BackupFilesCore(
@@ -648,6 +826,7 @@ extern "C" {
             compress,
             userExclusions,
             userExclusionCount,
+            maxHistoryRuns,
             callback,
             logCallback);
     }

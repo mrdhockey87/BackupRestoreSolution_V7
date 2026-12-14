@@ -113,6 +113,38 @@ namespace SecureServerBackup.Services
 			return jobs.Where(j => j.Schedule != null && j.Schedule.Enabled).ToList();
 		}
 
+		private static List<BackupJob> DeserializeJobsWithCompressionFallback(string json)
+		{
+			using JsonDocument doc = JsonDocument.Parse(json);
+			if (doc.RootElement.ValueKind != JsonValueKind.Array)
+			{
+				return JsonSerializer.Deserialize<List<BackupJob>>(json) ?? new List<BackupJob>();
+			}
+
+			List<BackupJob> parsedJobs = new();
+			foreach (JsonElement element in doc.RootElement.EnumerateArray())
+			{
+				BackupJob? job = element.Deserialize<BackupJob>();
+				if (job == null)
+				{
+					continue;
+				}
+
+				bool hasCompressData = element.TryGetProperty(nameof(BackupJob.CompressData), out _);
+				if (!hasCompressData &&
+					element.TryGetProperty(nameof(BackupJob.UseCompression), out JsonElement legacyUseCompression) &&
+					(legacyUseCompression.ValueKind == JsonValueKind.True || legacyUseCompression.ValueKind == JsonValueKind.False))
+				{
+					job.CompressData = legacyUseCompression.GetBoolean();
+				}
+
+				job.UseCompression = job.CompressData;
+				parsedJobs.Add(job);
+			}
+
+			return parsedJobs;
+		}
+
 		public void LoadJobs()
 		{
 			ExecuteWithJobsFileLock(() =>
@@ -122,7 +154,7 @@ namespace SecureServerBackup.Services
 					if (File.Exists(JobsFilePath))
 					{
 						var json = File.ReadAllText(JobsFilePath);
-						jobs = JsonSerializer.Deserialize<List<BackupJob>>(json) ?? new List<BackupJob>();
+						jobs = DeserializeJobsWithCompressionFallback(json);
 						System.Diagnostics.Debug.WriteLine($"Loaded {jobs.Count} jobs from {JobsFilePath}");
 					}
 					else

@@ -158,6 +158,7 @@ namespace SecureServerBackup.WinForms
 
 				System.Diagnostics.Debug.WriteLine($"[Mount] Progress window created, setting backup name: {backup.BackupName}");
 				progressWindow.SetBackupName(backup.BackupName);
+				Util.Util.CenterForm(progressWindow, this.ParentForm);
 				System.Diagnostics.Debug.WriteLine("[Mount] Showing progress window...");
 				progressWindow.Show(this);
 
@@ -238,6 +239,7 @@ namespace SecureServerBackup.WinForms
 			MountProgressForm progressWindow = new(this, "Unmounting Backup");
 
 			progressWindow.SetBackupName("Unmounting...");
+			Util.Util.CenterForm(progressWindow, this.ParentForm);
 			progressWindow.Show();
 
 			try

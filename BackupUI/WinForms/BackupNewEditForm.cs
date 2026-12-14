@@ -1555,6 +1555,7 @@ namespace SecureServerBackup.WinForms
 				Type = backupType,
 				DestinationPath = rbCloneDisk.Checked ? txtCloneDestination.Text : txtDestination.Text,
 				CompressData = chkCompress.Checked,
+				UseCompression = chkCompress.Checked,
 				VerifyAfterBackup = chkVerify.Checked,
 				EncryptBackup = chkEncryptBackup.Checked,
 				ProtectedEncryptionPassword = chkEncryptBackup.Checked ? GetEnteredEncryptionPassword() : string.Empty,

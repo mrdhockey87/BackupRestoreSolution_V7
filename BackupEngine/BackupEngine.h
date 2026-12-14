@@ -207,6 +207,7 @@ extern "C" {
         bool            compress,
         const wchar_t** userExclusions,
         int             userExclusionCount,
+        int maxHistoryRuns,
         ProgressCallback callback,
         LogCallback      logCallback);
 
@@ -218,6 +219,7 @@ extern "C" {
         int             includePathCount,
         const wchar_t** userExclusions,
         int             userExclusionCount,
+        int maxHistoryRuns,
         ProgressCallback callback,
         LogCallback      logCallback);
 

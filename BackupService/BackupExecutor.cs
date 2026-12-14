@@ -915,7 +915,7 @@ namespace SecureServerBackupService
 		private static extern int BackupFiles(string sourcePath, string destPath,
 			[MarshalAs(UnmanagedType.I1)] bool compress,
 			[MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPWStr)] string[] userExclusions,
-			int userExclusionCount, ProgressCallback? callback, LogCallback? logCallback);
+			int userExclusionCount, int maxHistoryRuns, ProgressCallback? callback, LogCallback? logCallback);
 
 		[DllImport(DllName, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
 		private static extern int BackupFilesBySelections(
@@ -926,6 +926,7 @@ namespace SecureServerBackupService
 			int includePathCount,
 			[MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPWStr)] string[] userExclusions,
 			int userExclusionCount,
+			int maxHistoryRuns,
 			ProgressCallback? callback,
 			LogCallback? logCallback);
 
@@ -1791,6 +1792,16 @@ namespace SecureServerBackupService
 			}
 		}
 
+		private static int GetFileAndFolderRetentionRuns(BackupJob job)
+		{
+			if (job.Type == BackupType.SelectedFilesAndFolders)
+			{
+				return Math.Clamp(job.SelectedFilesRetentionCount, 1, 30);
+			}
+
+			return Math.Clamp(job.RetainFullBackupCount, 1, 7);
+		}
+
 		private int ExecuteBackup(BackupJob job, string sourcePath, string destPath,
 			ProgressCallback? progressCallback, LogCallback logCallback, Action<string>? logger)
 		{
@@ -1799,6 +1810,7 @@ namespace SecureServerBackupService
 			// Convert user exclusions to array for P/Invoke (empty array if null)
 			string[] exclusionsArray = job.UserExclusions?.ToArray() ?? [];
 			int exclusionCount = exclusionsArray.Length;
+			int fileRetentionRuns = GetFileAndFolderRetentionRuns(job);
 
 			if (exclusionCount > 0)
 			{
@@ -1879,7 +1891,7 @@ namespace SecureServerBackupService
 					else
 					{
 						logger?.Invoke($"Backing up files: {sourcePath}");
-						result = BackupFiles(sourcePath, destPath, job.CompressData, exclusionsArray, exclusionCount, progressCallback, logCallback);
+						result = BackupFiles(sourcePath, destPath, job.CompressData, exclusionsArray, exclusionCount, fileRetentionRuns, progressCallback, logCallback);
 					}
 					break;
 
@@ -1944,7 +1956,7 @@ namespace SecureServerBackupService
 						}
 						else
 						{
-							result = BackupFiles(sourcePath, destPath, job.CompressData, exclusionsArray, exclusionCount, progressCallback, logCallback);
+							result = BackupFiles(sourcePath, destPath, job.CompressData, exclusionsArray, exclusionCount, fileRetentionRuns, progressCallback, logCallback);
 						}
 					}
 					else
@@ -2018,7 +2030,7 @@ namespace SecureServerBackupService
 						}
 						else
 						{
-							result = BackupFiles(sourcePath, destPath, job.CompressData, exclusionsArray, exclusionCount, progressCallback, logCallback);
+							result = BackupFiles(sourcePath, destPath, job.CompressData, exclusionsArray, exclusionCount, fileRetentionRuns, progressCallback, logCallback);
 						}
 					}
 					else
@@ -2087,6 +2099,7 @@ namespace SecureServerBackupService
 				resolvedIncludePaths.Length,
 				exclusionsArray,
 				exclusionsArray.Length,
+				job.SelectedFilesRetentionCount,
 				progressCallback,
 				logCallback);
 		}

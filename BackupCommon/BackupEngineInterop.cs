@@ -30,6 +30,7 @@ namespace SecureServerBackupCommon
 			[MarshalAs(UnmanagedType.I1)] bool compress,
 			[MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPWStr)] string[]? userExclusions,
 			int userExclusionCount,
+			int maxHistoryRuns,
 			ProgressCallback? callback,
 			LogCallback? logCallback);
 
@@ -42,6 +43,7 @@ namespace SecureServerBackupCommon
 			int includePathCount,
 			[MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPWStr)] string[]? userExclusions,
 			int userExclusionCount,
+			int maxHistoryRuns,
 			ProgressCallback? callback,
 			LogCallback? logCallback);
 

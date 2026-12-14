@@ -425,6 +425,7 @@ extern "C" BACKUPENGINE_API int BackupFiles(
     bool compress,
     const wchar_t** userExclusions,
     int userExclusionCount,
+    int	maxHistoryRuns,
     ProgressCallback callback,
     LogCallback logCallback);
 

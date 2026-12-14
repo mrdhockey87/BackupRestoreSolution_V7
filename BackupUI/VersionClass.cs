@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.92";
+        private static readonly string version_fallback_number = "7.4.13.97";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -70,6 +70,22 @@ namespace SecureServerBackup
  *  Note: It is passing the compress, however I am not suer it is working correctly as I have tested it and file size did not change. mdail 12/13/2026
  *  Note: I still need to implentent the file&folder with multi restore points as it does not work correctly now. mdail 12/13/2026
  *  
+ *  Version 7.4.13.97 Fixed the mount & unmount progress not centering on the mian form mdail 12/14/2026
+ *  Version 7.4.13.96 Fixed compression and retention reliability across file, volume, and disk jobs by
+ *                    migrating legacy UseCompression jobs, syncing compression flags, and correcting
+ *                    BackupFiles interop parameter order in BackupExecutor. mdail 12/14/2026
+ *  Version 7.4.13.95 Fixed file & folder retention and compression behavior by routing full file backups
+ *                    to RetainFullBackupCount and forcing archive compaction when compression settings
+ *                    change on existing backups. mdail 12/14/2026
+ *  Version 7.4.13.94 Hardened BackupFilesCore retention flow so maxHistoryRuns pruning and archive
+ *                    compaction run safely after capture success, with callback status/progress
+ *                    updates for retention, pruning, compaction, and metadata stages. mdail 12/14/2026
+ *  Version 7.4.13.93 For the BackupFiles, BackupFilesBySelections & BackupFilesCore added the int
+ *                    maxHistoryRuns parameter so the backup engine can know how many history runs
+ *                    to keep for the backup job. Also tried to fix the process not compressing the
+ *                    backup file because if it created a new file it always made it noncompressed
+ *                    which in turn means it would alway be noncompressed because when it used the
+ *                    create file it would stay noncompressed. mdail 12/14/2026
  *  Version 7.4.13.92 Themed DataGridView button columns so Mount/Unmount, Verify, and Restore grid
  *                    actions render with the WinForms turquoise button styling. mdail 12/13/2026
  *  Version 7.4.13.91 Removed the very pale turquoise background color by changing it to a 
