@@ -74,7 +74,7 @@ namespace SecureServerBackup
  *                    being set correctly. Removed debug code, it did not work also tried to enable
  *                    break points to work in the c++ solution when started from the UI which 
  *                    didn't work either. mdail 12/15/2026
- *  Version 7.4.13.97 Fixed the mount & unmount progress not centering on the mian form mdail 12/14/2026
+ *  Version 7.4.13.97 Fixed the mount & unmount progress not centering on the main form mdail 12/14/2026
  *  Version 7.4.13.96 Fixed compression and retention reliability across file, volume, and disk jobs by
  *                    migrating legacy UseCompression jobs, syncing compression flags, and correcting
  *                    BackupFiles interop parameter order in BackupExecutor. mdail 12/14/2026
