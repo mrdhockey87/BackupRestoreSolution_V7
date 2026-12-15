@@ -71,7 +71,7 @@ namespace SecureServerBackup
  *  
  *  Version 7.4.14.01 Changed the message if the _pipeName = SecureServerBackupServicePipe becuase that is the
  *                    default pipe name and if it fails then the service is not running or not installed so now
- *                    it is info not an error. mdail 12/15/2026    
+ *                    it is info not an error. mdail 12/15/2026
  *  Version 7.4.14.00 Added the pipe name to tthe name pipe failed message because I keep getting them
  *                    and I don't know what pipe is failing. Also added a message or nul if the message
  *                    is null the the IO failure I keep getting. mdail 12/15/2026

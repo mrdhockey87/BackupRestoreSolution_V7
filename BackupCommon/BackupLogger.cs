@@ -200,10 +200,9 @@ namespace SecureServerBackupCommon
 					// Keep only last MaxLogEntriesPerFile
 					if (logs.Count > MaxLogEntriesPerFile)
 					{
-						logs = logs.OrderByDescending(l => l.Timestamp)
+						logs = [.. logs.OrderByDescending(l => l.Timestamp)
 								   .Take(MaxLogEntriesPerFile)
-								   .OrderBy(l => l.Timestamp)
-								   .ToList();
+								   .OrderBy(l => l.Timestamp)];
 					}
 
 					SaveLogsToFile(jobLogFile, logs);
@@ -227,10 +226,9 @@ namespace SecureServerBackupCommon
 					// Keep only last MaxLogEntriesPerFile
 					if (logs.Count > MaxLogEntriesPerFile)
 					{
-						logs = logs.OrderByDescending(l => l.Timestamp)
+						logs = [.. logs.OrderByDescending(l => l.Timestamp)
 								   .Take(MaxLogEntriesPerFile)
-								   .OrderBy(l => l.Timestamp)
-								   .ToList();
+								   .OrderBy(l => l.Timestamp)];
 					}
 
 					SaveLogsToFile(ServiceLogFile, logs);
@@ -261,7 +259,7 @@ namespace SecureServerBackupCommon
 					string json;
 					var bytes = File.ReadAllBytes(filePath);
 					if (bytes.Length == 0)
-						return new List<BackupLogEntry>();
+						return [];
 
 					// Check for BOM to detect encoding
 					if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)

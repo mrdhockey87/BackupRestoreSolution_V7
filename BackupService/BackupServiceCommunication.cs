@@ -73,9 +73,9 @@ namespace SecureServerBackupService
 				}
 				catch (OperationCanceledException e)
 				{
-					if(_pipeName != DefaultPipeName)
+					if(_pipeName == DefaultPipeName)
 					{
-						BackupLogger.LogServiceInfo("Named pipe listener could not find service, operation canceled. _pipeName = "+ _pipeName, e.Message);
+						BackupLogger.LogServiceInfo("Named pipe listener could not find the service, Please install the service. _pipeName = "+ _pipeName, e.Message);
 					}
 					else
 					{
