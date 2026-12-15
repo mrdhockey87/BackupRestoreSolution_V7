@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.97";
+        private static readonly string version_fallback_number = "7.4.13.98";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -70,6 +70,10 @@ namespace SecureServerBackup
  *  Note: It is passing the compress, however I am not suer it is working correctly as I have tested it and file size did not change. mdail 12/13/2026
  *  Note: I still need to implentent the file&folder with multi restore points as it does not work correctly now. mdail 12/13/2026
  *  
+ *  Version 7.4.13.98 Added debugging to check compression type on files&folders to see if it is
+ *                    being set correctly. Removed debug code, it did not work also tried to enable
+ *                    break points to work in the c++ solution when started from the UI which 
+ *                    didn't work either. mdail 12/15/2026
  *  Version 7.4.13.97 Fixed the mount & unmount progress not centering on the mian form mdail 12/14/2026
  *  Version 7.4.13.96 Fixed compression and retention reliability across file, volume, and disk jobs by
  *                    migrating legacy UseCompression jobs, syncing compression flags, and correcting

@@ -2,7 +2,7 @@
   "profiles": {
     "BackupUI": {
       "commandName": "Project",
-      "nativeDebugging": true
+      "debugEngines": "managed,native"
     },
     "BackupUI (Elevated)": {
       "commandName": "Project",
