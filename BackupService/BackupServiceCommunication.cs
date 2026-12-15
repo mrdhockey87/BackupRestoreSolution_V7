@@ -73,7 +73,14 @@ namespace SecureServerBackupService
 				}
 				catch (OperationCanceledException e)
 				{
-					BackupLogger.LogServiceError("Named pipe listener error, operation canceled", e.Message);
+					if(_pipeName != DefaultPipeName)
+					{
+						BackupLogger.LogServiceInfo("Named pipe listener could not find service, operation canceled. _pipeName = "+ _pipeName, e.Message);
+					}
+					else
+					{
+						BackupLogger.LogServiceError("Named pipe listener error, operation canceled. _pipeName = " + _pipeName, e.Message);
+					}
 					break;
 				}
 				catch (Exception ex)
@@ -101,14 +108,14 @@ namespace SecureServerBackupService
 
 		private async Task HandleClientAsync(NamedPipeServerStream pipeServer)
 		{
+			string? message = string.Empty;
 			try
 			{
 				using var reader = new StreamReader(pipeServer, Encoding.UTF8, leaveOpen: true);
 				using var writer = new StreamWriter(pipeServer, Encoding.UTF8, leaveOpen: true);
-
 				while (pipeServer.IsConnected)
 				{
-					var message = await reader.ReadLineAsync();
+					message = await reader.ReadLineAsync();
 
 					if (message == null)
 					{
@@ -122,11 +129,11 @@ namespace SecureServerBackupService
 			}
 			catch (IOException ex) when (IsExpectedPipeDisconnect(ex))
 			{
-				BackupLogger.LogServiceWarning("Named pipe client communication IO failed", ex.Message);
+				BackupLogger.LogServiceWarning("Named pipe client communication IO failed.  message = " + (message ?? "null"), ex.Message);
 			}
 			catch (Exception ex)
 			{
-				BackupLogger.LogServiceWarning("Named pipe client communication failed", ex.Message);
+				BackupLogger.LogServiceWarning("Named pipe client communication failed.  message = " + (message ?? "null"), ex.Message);
 			}
 			finally
 			{

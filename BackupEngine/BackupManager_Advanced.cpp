@@ -452,7 +452,7 @@ bool IsFileNewer(const FILETIME& ft1, const FILETIME& ft2) {
 // Returns INVALID_HANDLE_VALUE on error
 HANDLE CreateWimFile(const wchar_t* wimPath, bool compress, ProgressCallback callback) {
     // Determine compression type
-    DWORD compressionType = compress ? WIM_COMPRESS_LZMS : WIM_COMPRESS_NONE;
+    DWORD compressionType = compress ? WIM_COMPRESS_LZX : WIM_COMPRESS_NONE;
 
     if (callback) {
         callback(5, L"Creating backup archive...");

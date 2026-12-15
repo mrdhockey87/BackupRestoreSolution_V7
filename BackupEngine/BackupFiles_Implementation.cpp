@@ -41,7 +41,7 @@ namespace {
     }
 
     HANDLE OpenWimArchiveForFileBackup(const std::wstring& wimPath, bool compress, DWORD* creationResult) {
-        DWORD compressionType = compress ? WIM_COMPRESS_LZMS : WIM_COMPRESS_NONE;
+        DWORD compressionType = compress ? WIM_COMPRESS_LZX : WIM_COMPRESS_NONE;
         if (fs::exists(wimPath)) {
             return WIMCreateFile(
                 wimPath.c_str(),
@@ -404,7 +404,7 @@ extern "C" {
             }
 
             // Create or open WIM file for backup
-            DWORD desiredCompressionType = compress ? WIM_COMPRESS_LZMS : WIM_COMPRESS_NONE;
+            DWORD desiredCompressionType = compress ? WIM_COMPRESS_LZX : WIM_COMPRESS_NONE;
             bool archiveExistedBeforeOpen = fs::exists(wimPath);
             DWORD creationResult = 0;
             HANDLE hWim = OpenWimArchiveForFileBackup(wimPath, compress, &creationResult);

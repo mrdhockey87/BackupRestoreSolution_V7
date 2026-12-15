@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.13.98";
+        private static readonly string version_fallback_number = "7.4.14.01";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -66,10 +66,18 @@ namespace SecureServerBackup
 }
 
 
-/*  
- *  Note: It is passing the compress, however I am not suer it is working correctly as I have tested it and file size did not change. mdail 12/13/2026
+/*
  *  Note: I still need to implentent the file&folder with multi restore points as it does not work correctly now. mdail 12/13/2026
  *  
+ *  Version 7.4.14.01 Changed the message if the _pipeName = SecureServerBackupServicePipe becuase that is the
+ *                    default pipe name and if it fails then the service is not running or not installed so now
+ *                    it is info not an error. mdail 12/15/2026    
+ *  Version 7.4.14.00 Added the pipe name to tthe name pipe failed message because I keep getting them
+ *                    and I don't know what pipe is failing. Also added a message or nul if the message
+ *                    is null the the IO failure I keep getting. mdail 12/15/2026
+ *  Version 7.4.13.99 Changed the compression type from LZMS to LZX as LZMS was not working correctly
+ *                    and was not compressing the backup file. WIM_COMPRESS_LZMS does not work on a
+ *                    standard non-solid .wim archive according to ms docs. mdail 12/15/2026
  *  Version 7.4.13.98 Added debugging to check compression type on files&folders to see if it is
  *                    being set correctly. Removed debug code, it did not work also tried to enable
  *                    break points to work in the c++ solution when started from the UI which 
