@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.14.01";
+        private static readonly string version_fallback_number = "7.4.14.02";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -69,6 +69,7 @@ namespace SecureServerBackup
 /*
  *  Note: I still need to implentent the file&folder with multi restore points as it does not work correctly now. mdail 12/13/2026
  *  
+ *  Version 7.4.14.02 Minor code cleanup and modernatization. mdail 12/17/2026
  *  Version 7.4.14.01 Changed the message if the _pipeName = SecureServerBackupServicePipe becuase that is the
  *                    default pipe name and if it fails then the service is not running or not installed so now
  *                    it is info not an error. mdail 12/15/2026

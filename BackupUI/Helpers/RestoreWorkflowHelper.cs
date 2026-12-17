@@ -21,6 +21,8 @@ namespace SecureServerBackup.Helpers
 			new(StringComparer.OrdinalIgnoreCase);
 		private static readonly ConcurrentDictionary<string, IReadOnlyList<RestorePointArchiveImage>> ArchiveImageCache =
 			new(StringComparer.OrdinalIgnoreCase);
+		internal static readonly string[] list = ["(Complete - max buffer attempts reached)"];
+		internal static readonly string[] list0 = ["(Complete - error retrieving remaining items)"];
 
 		internal static IReadOnlyList<RestorePoint> GetRestorePointsForBackup(string backupPath)
 		{
@@ -60,7 +62,6 @@ namespace SecureServerBackup.Helpers
 				forceSingleRestorePoint: false);
 		}
 
-
 		internal static string DetermineBackupTypeForArchive(string backupPath, IReadOnlyList<string> backupItems)
 		{
 			ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
@@ -81,30 +82,15 @@ namespace SecureServerBackup.Helpers
 
 		public static async Task<IReadOnlyList<string>> GetBackupItemsForRestorePointWithProgress(
 			RestorePoint restorePoint,
-			CancellationToken cancellationToken = default) //Action<IReadOnlyList<string>>? onBatchLoaded = null)
+			CancellationToken cancellationToken = default)
 		{
 			ArgumentNullException.ThrowIfNull(restorePoint);
-			/*
-			string cacheKey = $"{restorePoint.FilePath}|{Math.Max(restorePoint.ImageIndex, 1)}";
-
-			// If already cached, return immediately without callback
-			if (BackupItemCache.TryGetValue(cacheKey, out var cachedItems))
-			{
-				return cachedItems;
-			}*/
 
 			// Load with progress callback - reports items after each buffer parse
 			var items = await ListArchiveContentsAsync(restorePoint.FilePath, Math.Max(restorePoint.ImageIndex, 1), cancellationToken);
-			List<string> itemPaths = items.Select(entry => entry.RelativePath ?? string.Empty).ToList();
-			//var items = LoadBackupItems(restorePoint.FilePath, Math.Max(restorePoint.ImageIndex, 1), onBatchLoaded);
-			/*
-			// Cache the result
-			if (items.Count > 0)
-			{
-				BackupItemCache[cacheKey] = items;
-			}*/
+			List<string> itemPaths = [.. items.Select(entry => entry.RelativePath ?? string.Empty)];
 
-			return itemPaths;// items;
+			return itemPaths;
 		}
 		public static async Task<List<BackupFileEntry>> ListArchiveContentsAsync(string archivePath, int snapshotIndex = 1, CancellationToken cancellationToken = default)
 		{
@@ -127,15 +113,15 @@ namespace SecureServerBackup.Helpers
 
 			// 1235 = ERROR_REQUEST_ABORTED (returned when callback returns 0)
 			if (result != 0 && result != 1235)
-				{
-					throw new Win32Exception(result);
-				}
-
-				cancellationToken.ThrowIfCancellationRequested();
-				return entries;
+			{
+				throw new Win32Exception(result);
 			}
 
-			private static IReadOnlyList<string> LoadBackupItems(string backupPath, int imageIndex, Action<IReadOnlyList<string>>? onBatchLoaded = null)
+			cancellationToken.ThrowIfCancellationRequested();
+			return entries;
+		}
+
+		private static IReadOnlyList<string> LoadBackupItems(string backupPath, int imageIndex, Action<IReadOnlyList<string>>? onBatchLoaded = null)
 		{
 			try
 			{
@@ -193,7 +179,7 @@ namespace SecureServerBackup.Helpers
 					if (allItems.Count > 0 && onBatchLoaded != null)
 					{
 						System.Diagnostics.Debug.WriteLine($"LoadBackupItems: Reporting partial {allItems.Count} items on error");
-						onBatchLoaded.Invoke(new[] { "(Complete - error retrieving remaining items)" }.AsReadOnly());
+						onBatchLoaded.Invoke(list0.AsReadOnly());
 					}
 					return allItems.AsReadOnly();
 				}
@@ -202,16 +188,16 @@ namespace SecureServerBackup.Helpers
 				if (allItems.Count > 0 && onBatchLoaded != null)
 				{
 					System.Diagnostics.Debug.WriteLine($"LoadBackupItems: Reporting partial {allItems.Count} items (all attempts exhausted)");
-					onBatchLoaded.Invoke(new[] { "(Complete - max buffer attempts reached)" }.AsReadOnly());
+					onBatchLoaded.Invoke(list.AsReadOnly());
 				}
 			}
 			catch (Exception ex)
 			{
 				System.Diagnostics.Debug.WriteLine($"LoadBackupItems error: {ex.Message}");
-				return Array.Empty<string>();
+				return [];
 			}
 
-			return Array.Empty<string>();
+			return [];
 		}
 
 		/// <summary>
@@ -247,10 +233,10 @@ namespace SecureServerBackup.Helpers
 				var imagesWithMetadata = NativeBackupMountManager.GetImageInfoWithRestoreMetadata(restorePoint.FilePath);
 				if (!imagesWithMetadata.Success || imagesWithMetadata.Images.Count == 0)
 				{
-					return Array.Empty<VolumeInfo>();
+					return [];
 				}
 
-				return imagesWithMetadata.Images
+				return [.. imagesWithMetadata.Images
 					.Where(image => image.ImageIndex > 0)
 					.Select((image, idx) => new VolumeInfo
 					{
@@ -280,12 +266,11 @@ namespace SecureServerBackup.Helpers
 							: 0
 					})
 					.OrderBy(volume => volume.PartitionOffsetBytes)
-					.ThenBy(volume => volume.PartitionNumber)
-					.ToArray();
+					.ThenBy(volume => volume.PartitionNumber)];
 			}
 			catch
 			{
-				return Array.Empty<VolumeInfo>();
+				return [];
 			}
 		}
 
@@ -485,7 +470,7 @@ namespace SecureServerBackup.Helpers
 		{
 			if (string.IsNullOrWhiteSpace(backupPath))
 			{
-				return Array.Empty<string>();
+				return [];
 			}
 
 			return BackupItemCache.GetOrAdd($"{backupPath}|1", _ => LoadBackupItems(backupPath, 1));
@@ -495,7 +480,7 @@ namespace SecureServerBackup.Helpers
 		{
 			if (!string.Equals(System.IO.Path.GetExtension(backupPath), ".ssb", StringComparison.OrdinalIgnoreCase))
 			{
-				return Array.Empty<RestorePointArchiveImage>();
+				return [];
 			}
 
 			// Include file modification time in cache key to detect when backup file changes
@@ -522,10 +507,10 @@ namespace SecureServerBackup.Helpers
 		{
 			try
 			{
-				var imagesWithMetadata = NativeBackupMountManager.GetImageInfoWithRestoreMetadata(backupPath);
-				if (imagesWithMetadata.Success && imagesWithMetadata.Images.Count > 0)
+				var (Success, Images, Error) = NativeBackupMountManager.GetImageInfoWithRestoreMetadata(backupPath);
+				if (Success && Images.Count > 0)
 				{
-					return OrderRestorePointArchiveImages(imagesWithMetadata.Images.Select(image => new RestorePointArchiveImage
+					return OrderRestorePointArchiveImages([.. Images.Select(image => new RestorePointArchiveImage
 					{
 						ImageIndex = image.ImageIndex,
 						Name = image.Name,
@@ -535,24 +520,24 @@ namespace SecureServerBackup.Helpers
 						VolumeIndex = image.RestoreMetadata?.VolumeIndex ?? 0,
 						BackupStartTime = image.RestoreMetadata?.BackupStartTime,
 						CollapseToSingleRestorePoint = image.RestoreMetadata is not null
-					}).ToList());
+					})]);
 				}
 
 				var images = NativeBackupMountManager.GetImageInfo(backupPath);
 				if (images.Success && images.Images.Count > 0)
 				{
-					return OrderRestorePointArchiveImages(images.Images.Select(image => new RestorePointArchiveImage
+					return OrderRestorePointArchiveImages([.. images.Images.Select(image => new RestorePointArchiveImage
 					{
 						ImageIndex = image.ImageIndex,
 						Name = image.Name
-					}).ToList());
+					})]);
 				}
 			}
 			catch
 			{
 			}
 
-			return Array.Empty<RestorePointArchiveImage>();
+			return [];
 		}
 
 		private static DateTime GetRestorePointTimestamp(string backupPath, IReadOnlyList<RestorePointArchiveImage> archiveImages)
@@ -632,14 +617,13 @@ namespace SecureServerBackup.Helpers
 		{
 			if (string.IsNullOrWhiteSpace(listedContents))
 			{
-				return Array.Empty<string>();
+				return [];
 			}
 
-			return listedContents
+			return [.. listedContents
 				.Split('\n', StringSplitOptions.RemoveEmptyEntries)
 				.Select(item => item.Trim())
-				.Where(item => !string.IsNullOrWhiteSpace(item) && !string.Equals(item, "(No files in backup)", StringComparison.OrdinalIgnoreCase))
-				.ToArray();
+				.Where(item => !string.IsNullOrWhiteSpace(item) && !string.Equals(item, "(No files in backup)", StringComparison.OrdinalIgnoreCase))];
 		}
 
 		private static DateTime GetEntryTimestamp(string path)
@@ -663,15 +647,14 @@ namespace SecureServerBackup.Helpers
 		{
 			if (archiveImages == null || archiveImages.Count == 0)
 			{
-				return Array.Empty<RestorePointArchiveImage>();
+				return [];
 			}
 
-			return archiveImages
+			return [.. archiveImages
 				.Where(image => image.ImageIndex > 0)
 				.OrderBy(image => image.PartitionOffsetBytes)
 				.ThenBy(image => image.VolumeIndex <= 0 ? int.MaxValue : image.VolumeIndex)
-				.ThenBy(image => image.ImageIndex)
-				.ToList();
+				.ThenBy(image => image.ImageIndex)];
 		}
 
 		private static string GetRestorePointVolumeDisplayName(RestorePointArchiveImage archiveImage)
