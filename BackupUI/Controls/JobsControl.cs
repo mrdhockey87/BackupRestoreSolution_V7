@@ -75,7 +75,6 @@ namespace SecureServerBackup.Controls
 			btnEdit.Click += (_, _) => EditJob();
 			btnDelete.Click += (_, _) => DeleteJob();
 			btnClearRunningStatus.Click += (_, _) => ClearRunningStatus();
-			//btnClearRunningStatus.VisibleChanged += (_, _) => RefreshCardLayoutForRunningState();
 			ApplyRunningState();
 			RefreshCardLayoutForRunningState();
 		}

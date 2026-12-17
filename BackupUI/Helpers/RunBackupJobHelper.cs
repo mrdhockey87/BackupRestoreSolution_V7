@@ -18,11 +18,6 @@ namespace SecureServerBackup.Helpers
 	{
 		public static async Task<bool> RunBackupJobAsync(Form owner, BackupJob job)
 		{
-			if (!CheckBackupService(owner))
-			{
-				return false;
-			}
-
 			CustomDialogResult result = CustomDialogService.ShowQuestion(
 				owner,
 				$"Run backup job '{job.Name}' now?\n\nThe backup will run in the background service and continue even if you close this window.",
@@ -30,6 +25,20 @@ namespace SecureServerBackup.Helpers
 
 			if (result != CustomDialogResult.Yes)
 			{
+				return false;
+			}
+
+			try
+			{
+				if (!await CheckBackupServiceAsync(owner))
+				{
+					return false;
+				}
+			}
+			catch (Exception ex)
+			{
+				BackupLogger.LogError(job.Name, $"Error checking backup service before starting backup: {ex.Message}");
+				CustomDialogService.ShowError(owner, $"Error checking backup service: {ex.Message}", "Service Check Error");
 				return false;
 			}
 
@@ -70,50 +79,15 @@ namespace SecureServerBackup.Helpers
 			}
 		}
 
-		public static bool CheckBackupService(Form owner)
+		public static async Task<bool> CheckBackupServiceAsync(Form owner)
 		{
 			try
 			{
-				using var service = new System.ServiceProcess.ServiceController("SecureServerBackupService");
-
-				if (service.Status != System.ServiceProcess.ServiceControllerStatus.Running)
+				CheckBackupServiceHelper cbsh = new(owner);
+				bool serviceOk = await cbsh.CheckBackupServiceAsync();
+				if (!serviceOk)
 				{
-					BackupLogger.LogWarning("System", $"Secure Server Backup Service is not running (Status: {service.Status})");
-
-					CustomDialogResult result = CustomDialogService.ShowQuestion(
-						owner,
-						$"The Secure Server Backup Service is not running (Status: {service.Status}).\n\nWould you like to start it now?\n\nNote: You may need to run this application as Administrator to start the service.",
-						"Service Not Running");
-
-					if (result == CustomDialogResult.Yes)
-					{
-						try
-						{
-							BackupLogger.LogInfo("System", "Attempting to start Secure Server Backup Service...");
-							service.Start();
-							service.WaitForStatus(System.ServiceProcess.ServiceControllerStatus.Running, TimeSpan.FromSeconds(10));
-							BackupLogger.LogInfo("System", "Secure Server Backup Service started successfully");
-
-							CustomDialogService.ShowInfo(
-								owner,
-								"Secure Server Backup Service started successfully.",
-								"Service Started");
-
-							return true;
-						}
-						catch (Exception ex)
-						{
-							BackupLogger.LogError("System", $"Failed to start Secure Server Backup Service: {ex.Message}");
-
-							CustomDialogService.ShowError(
-								owner,
-								$"Failed to start service: {ex.Message}\n\nPlease start the service manually from Windows Services (services.msc) or run this application as Administrator.",
-								"Service Start Failed");
-
-							return false;
-						}
-					}
-
+					BackupLogger.LogWarning("System", "Secure Server Backup Service is not running or did not start successfully.");
 					return false;
 				}
 

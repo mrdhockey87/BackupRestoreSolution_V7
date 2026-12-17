@@ -69,18 +69,11 @@ namespace SecureServerBackup.WinForm
 		private const int CheckImgChecked = 1;
 		private const int CheckImgDisabled = 2;
 
-		private sealed class TargetNodeTag
+		private sealed class TargetNodeTag(DriveTreeItem item, bool selectable, bool isGroupRoot)
 		{
-			public TargetNodeTag(DriveTreeItem item, bool selectable, bool isGroupRoot)
-			{
-				Item = item;
-				Selectable = selectable;
-				IsGroupRoot = isGroupRoot;
-			}
-
-			public DriveTreeItem Item { get; }
-			public bool Selectable { get; }
-			public bool IsGroupRoot { get; }
+			public DriveTreeItem Item { get; } = item;
+			public bool Selectable { get; } = selectable;
+			public bool IsGroupRoot { get; } = isGroupRoot;
 		}
 
 		#region Construction
@@ -89,10 +82,8 @@ namespace SecureServerBackup.WinForm
 		{
 			InitializeComponent();
 			ConfigureResponsiveLayout();
-			//RefreshRestorePointList();
 			BuildCheckStateImages();
 
-			// WPF had Checked handlers on both radios; one CheckedChanged covers both.
 			rbRestoreSelected.CheckedChanged += (s, e) => pnlItemSelection.Visible = rbRestoreSelected.Checked;
 
 			// Add cleanup handler when form closes
@@ -587,10 +578,10 @@ namespace SecureServerBackup.WinForm
 					continue;
 				}
 
-				return Array.Empty<string>();
+				return [];
 			}
 
-			return Array.Empty<string>();
+			return [];
 		}
 		
 		private static string BuildRestoreItemCacheKey(string backupPath, int imageIndex)
@@ -1375,7 +1366,7 @@ namespace SecureServerBackup.WinForm
 				if (isGroupRestore)
 					volumesToResize = selectionDialog.SelectedDiskGroup!;
 				else
-					volumesToResize = new[] { selectionDialog.SelectedVolume! };
+					volumesToResize = [selectionDialog.SelectedVolume!];
 			}
 
 			// Step 2 – partition sizing (requires a target disk to know capacity)
@@ -1385,7 +1376,7 @@ namespace SecureServerBackup.WinForm
 				// Can't determine target size; skip resize and proceed with original sizes
 				if (isGroupRestore)
 				{
-					_selectedRestoreDiskGroup = volumesToResize.ToList();
+					_selectedRestoreDiskGroup = [.. volumesToResize];
 					_selectedRestoreVolume = null;
 				}
 				else
@@ -1398,7 +1389,7 @@ namespace SecureServerBackup.WinForm
 			}
 
 			using var sizingWindow = new VolumeConfigurationForm(
-				volumesToResize.ToList(),
+				[.. volumesToResize],
 				targetDiskSizeBytes,
 				sourceAUS: 4096,
 				targetAUS: 4096);
@@ -1442,8 +1433,8 @@ namespace SecureServerBackup.WinForm
 			try
 			{
 				using var preparedBackup = EncryptedBackupFileService.PrepareForRead(this, selectedPoint.FilePath, Path.GetFileNameWithoutExtension(selectedPoint.FilePath));
-				var imageInfoResult = NativeBackupMountManager.GetImageInfoWithRestoreMetadata(preparedBackup.WorkingPath);
-				if (!imageInfoResult.Success || imageInfoResult.Images.Count != 1)
+				var (Success, Images, Error) = NativeBackupMountManager.GetImageInfoWithRestoreMetadata(preparedBackup.WorkingPath);
+				if (!Success || Images.Count != 1)
 				{
 					return false;
 				}
@@ -1454,7 +1445,7 @@ namespace SecureServerBackup.WinForm
 					return false;
 				}
 
-				var fallbackVolume = CreateSingleVolumeFallbackVolumeInfo(imageInfoResult.Images[0], targetCapacityBytes);
+				var fallbackVolume = CreateSingleVolumeFallbackVolumeInfo(Images[0], targetCapacityBytes);
 				using var sizingWindow = new VolumeConfigurationForm(
 					new List<VolumeInfo> { fallbackVolume },
 					targetCapacityBytes,
@@ -1762,7 +1753,7 @@ namespace SecureServerBackup.WinForm
 		/// </summary>
 		private int ReplaceOrRestoreHyperVVm(string preparedBackupPath, BackupEngineInterop.ProgressCallback callback)
 		{
-			var ui = OnUi(() => (
+			var (VmName, ReplaceMode, TargetVm, StartVm, CloneAlternate, CloneDefault, CloneVmFolder, RestoreDirectory) = OnUi(() => (
 				VmName: txtHyperVVmName.Text.Trim(),
 				ReplaceMode: rbHyperVReplaceExisting.Checked,
 				TargetVm: cmbHyperVVmToReplace.SelectedItem?.ToString()?.Trim() ?? string.Empty,
@@ -1772,11 +1763,11 @@ namespace SecureServerBackup.WinForm
 				CloneVmFolder: txtHyperVCloneVmFolder.Text.Trim(),
 				RestoreDirectory: txtHyperVRestoreDirectory.Text.Trim()));
 
-			string vmName = ui.VmName;
+			string vmName = VmName;
 
-			if (ui.ReplaceMode)
+			if (ReplaceMode)
 			{
-				string targetVmName = ui.TargetVm;
+				string targetVmName = TargetVm;
 				if (string.IsNullOrWhiteSpace(targetVmName))
 					throw new InvalidOperationException("No target Hyper-V virtual machine was selected for replacement.");
 
@@ -1792,7 +1783,7 @@ namespace SecureServerBackup.WinForm
 					preparedBackupPath,
 					string.IsNullOrWhiteSpace(vmName) ? targetVmName : vmName,
 					vmStoragePath,
-					ui.StartVm,
+					StartVm,
 					callback);
 			}
 			else
@@ -1800,11 +1791,11 @@ namespace SecureServerBackup.WinForm
 				// Directory-mode: prefer the clone destination panel fields, then fall back
 				// to the existing txtHyperVRestoreDirectory field (from the Hyper-V VM options pane).
 				string restoreDir;
-				if (ui.CloneAlternate && !string.IsNullOrWhiteSpace(ui.CloneVmFolder))
+				if (CloneAlternate && !string.IsNullOrWhiteSpace(CloneVmFolder))
 				{
-					restoreDir = ui.CloneVmFolder;
+					restoreDir = CloneVmFolder;
 				}
-				else if (ui.CloneDefault || string.IsNullOrWhiteSpace(ui.RestoreDirectory))
+				else if (CloneDefault || string.IsNullOrWhiteSpace(RestoreDirectory))
 				{
 					restoreDir = Path.Combine(
 						Environment.GetFolderPath(Environment.SpecialFolder.CommonDocuments),
@@ -1812,7 +1803,7 @@ namespace SecureServerBackup.WinForm
 				}
 				else
 				{
-					restoreDir = ui.RestoreDirectory;
+					restoreDir = RestoreDirectory;
 				}
 
 				if (string.IsNullOrWhiteSpace(restoreDir))
@@ -1824,14 +1815,14 @@ namespace SecureServerBackup.WinForm
 					preparedBackupPath,
 					vmName,
 					restoreDir,
-					ui.StartVm,
+					StartVm,
 					callback);
 			}
 		}
 
 		private void RestoreToHyperVVirtualDisk(string preparedBackupPath, BackupEngineInterop.ProgressCallback callback)
 		{
-			var ui = OnUi(() => (
+			var (VirtualDiskPath, AttachExisting, ExistingVm, CreateNew, NewName, NewPath, Generation, StartNew) = OnUi(() => (
 				VirtualDiskPath: txtHyperVVirtualDiskPath.Text.Trim(),
 				AttachExisting: chkAttachToExistingHyperVVm.Checked,
 				ExistingVm: cmbExistingHyperVVm.SelectedItem?.ToString() ?? string.Empty,
@@ -1841,7 +1832,7 @@ namespace SecureServerBackup.WinForm
 				Generation: GetSelectedNewHyperVVmGeneration(),
 				StartNew: chkStartCreatedHyperVVm.Checked));
 
-			string virtualDiskPath = ui.VirtualDiskPath;
+			string virtualDiskPath = VirtualDiskPath;
 			if (string.IsNullOrWhiteSpace(virtualDiskPath))
 			{
 				throw new InvalidOperationException("No Hyper-V virtual disk path was selected.");
@@ -1898,9 +1889,9 @@ namespace SecureServerBackup.WinForm
 				BackupMountManager.UnmountVirtualDisk(virtualDiskPath);
 			}
 
-			if (ui.AttachExisting)
+			if (AttachExisting)
 			{
-				string vmName = RegularHyperVRestoreHelper.NormalizeHyperVVmName(ui.ExistingVm);
+				string vmName = RegularHyperVRestoreHelper.NormalizeHyperVVmName(ExistingVm);
 				if (string.IsNullOrWhiteSpace(vmName))
 				{
 					throw new InvalidOperationException("No Hyper-V virtual machine was selected for disk attachment.");
@@ -1909,10 +1900,10 @@ namespace SecureServerBackup.WinForm
 				callback(95, $"Attaching restored virtual disk to Hyper-V VM '{vmName}'...");
 				AttachVirtualDiskToExistingHyperVVm(vmName, virtualDiskPath);
 			}
-			else if (ui.CreateNew)
+			else if (CreateNew)
 			{
-				callback(95, $"Creating Hyper-V VM '{ui.NewName}'...");
-				CreateNewHyperVVm(ui.NewName, ui.NewPath, virtualDiskPath, ui.Generation, ui.StartNew);
+				callback(95, $"Creating Hyper-V VM '{NewName}'...");
+				CreateNewHyperVVm(NewName, NewPath, virtualDiskPath, Generation, StartNew);
 			}
 		}
 
@@ -2061,7 +2052,7 @@ namespace SecureServerBackup.WinForm
 
 						using (diskSearcher)
 						{
-							foreach (ManagementObject disk in diskSearcher.Get())
+							foreach (ManagementObject disk in diskSearcher.Get().Cast<ManagementObject>())
 							{
 								try
 								{
@@ -2089,11 +2080,11 @@ namespace SecureServerBackup.WinForm
 									};
 
 									// Layer 1: ASSOCIATORS via DeviceID
-									bool volumesFound = TargetTryLoadVolumesViaWMI(diskItem, diskIdx, isProtected, showHidden);
+									bool volumesFound = TargetTryLoadVolumesViaSSB(diskItem, diskIdx, isProtected, showHidden);
 
 									// Layer 2: DiskIndex query fallback
 									if (!volumesFound)
-										volumesFound = TargetTryLoadVolumesViaAltWMI(diskItem, diskIdx, isProtected, showHidden);
+										volumesFound = TargetTryLoadVolumesViaAltSSB(diskItem, diskIdx, isProtected, showHidden);
 
 									// Layer 3: DriveInfo fallback — attach all fixed drives to disk 0
 									if (!volumesFound)
@@ -2408,14 +2399,13 @@ namespace SecureServerBackup.WinForm
 		{
 			if (string.IsNullOrWhiteSpace(listedContents))
 			{
-				return Array.Empty<string>();
+				return [];
 			}
 
-			return listedContents
+			return [.. listedContents
 				.Split('\n', StringSplitOptions.RemoveEmptyEntries)
 				.Select(item => item.Trim())
-				.Where(item => !string.IsNullOrWhiteSpace(item) && !string.Equals(item, "(No files in backup)", StringComparison.OrdinalIgnoreCase))
-				.ToArray();
+				.Where(item => !string.IsNullOrWhiteSpace(item) && !string.Equals(item, "(No files in backup)", StringComparison.OrdinalIgnoreCase))];
 		}
 
 		private static bool TryGetFileBackupStartTime(string backupPath, out DateTime backupStartTime)
@@ -2601,7 +2591,7 @@ namespace SecureServerBackup.WinForm
 				var imagesWithMetadata = NativeBackupMountManager.GetImageInfoWithRestoreMetadata(backupPath);
 				if (imagesWithMetadata.Success && imagesWithMetadata.Images.Count > 0)
 				{
-					return OrderRestorePointArchiveImages(imagesWithMetadata.Images.Select(image => new RestorePointArchiveImage
+					return OrderRestorePointArchiveImages([.. imagesWithMetadata.Images.Select(image => new RestorePointArchiveImage
 					{
 						ImageIndex = image.ImageIndex,
 						Name = image.Name,
@@ -2611,39 +2601,38 @@ namespace SecureServerBackup.WinForm
 						VolumeIndex = image.RestoreMetadata?.VolumeIndex ?? 0,
 						BackupStartTime = image.RestoreMetadata?.BackupStartTime,
 						CollapseToSingleRestorePoint = image.RestoreMetadata is not null
-					}).ToList());
+					})]);
 				}
 
-				var images = NativeBackupMountManager.GetImageInfo(backupPath);
-				if (images.Success && images.Images.Count > 0)
+				var (Success, Images, Error) = NativeBackupMountManager.GetImageInfo(backupPath);
+				if (Success && Images.Count > 0)
 				{
-					return OrderRestorePointArchiveImages(images.Images.Select(image => new RestorePointArchiveImage
+					return OrderRestorePointArchiveImages([.. Images.Select(image => new RestorePointArchiveImage
 					{
 						ImageIndex = image.ImageIndex,
 						Name = image.Name
-					}).ToList());
+					})]);
 				}
 			}
 			catch
 			{
 			}
 
-			return Array.Empty<RestorePointArchiveImage>();
+			return [];
 		}
 
 		private static IReadOnlyList<RestorePointArchiveImage> OrderRestorePointArchiveImages(IReadOnlyList<RestorePointArchiveImage>? archiveImages)
 		{
 			if (archiveImages == null || archiveImages.Count == 0)
 			{
-				return Array.Empty<RestorePointArchiveImage>();
+				return [];
 			}
 
-			return archiveImages
+			return [.. archiveImages
 				.Where(image => image.ImageIndex > 0)
 				.OrderBy(image => image.PartitionOffsetBytes)
 				.ThenBy(image => image.VolumeIndex <= 0 ? int.MaxValue : image.VolumeIndex)
-				.ThenBy(image => image.ImageIndex)
-				.ToList();
+				.ThenBy(image => image.ImageIndex)];
 		}
 
 		internal static IReadOnlyList<RestorePoint> CreateRestorePointsForBackupFile(
@@ -2663,42 +2652,10 @@ namespace SecureServerBackup.WinForm
 				forceSingleRestorePoint);
 		}
 
-		internal static IReadOnlyList<RestorePoint> GetRestorePointsForBackup(string backupPath)
-		{
-			return RestoreWorkflowHelper.GetRestorePointsForBackup(backupPath);
-		}
-
-		private static string DetermineBackupTypeForPath(string backupPath)
-		{
-			string fileName = Path.GetFileName(backupPath);
-			if (fileName.Contains("_SelectedFiles_", StringComparison.OrdinalIgnoreCase))
-			{
-				return "Selected Files";
-			}
-
-			if (fileName.Contains("incremental", StringComparison.OrdinalIgnoreCase))
-			{
-				return "Incremental";
-			}
-
-			if (fileName.Contains("differential", StringComparison.OrdinalIgnoreCase))
-			{
-				return "Differential";
-			}
-
-			if (fileName.Contains("full", StringComparison.OrdinalIgnoreCase))
-			{
-				return "Full";
-			}
-
-			return "Unknown";
-		}
-
 		internal static string DetermineBackupTypeForArchive(string backupPath, IReadOnlyList<string> backupItems)
 		{
 			return RestoreWorkflowHelper.DetermineBackupTypeForArchive(backupPath, backupItems);
 		}
-
 		#region Preselected summaries / restore point content
 
 		private string BuildSelectedItemSummary()
@@ -2714,7 +2671,6 @@ namespace SecureServerBackup.WinForm
 				? $"Restore scope: selected item — {preview}"
 				: $"Restore scope: {itemCount} selected files or folders.";
 		}
-
 		private string BuildSelectedVolumeSummary()
 		{
 			if (_preselectedRestore == null || _preselectedRestore.SelectedVolumes.Count == 0)
@@ -2727,16 +2683,6 @@ namespace SecureServerBackup.WinForm
 			return volumeCount == 1
 				? $"Restore scope: selected volume — {firstLabel}"
 				: $"Restore scope: {volumeCount} selected volumes.";
-		}
-
-		internal static IReadOnlyList<string> GetBackupItemsForRestorePoint(RestorePoint restorePoint)
-		{
-			return RestoreWorkflowHelper.GetBackupItemsForRestorePoint(restorePoint);
-		}
-
-		internal static IReadOnlyList<VolumeInfo> GetBackupVolumesForRestorePoint(RestorePoint restorePoint)
-		{
-			return RestoreWorkflowHelper.GetBackupVolumesForRestorePoint(restorePoint);
 		}
 
 		private void LoadDiskRestorePlan(string backupPath)
@@ -2847,7 +2793,7 @@ namespace SecureServerBackup.WinForm
 
 						using var searcher = new ManagementObjectSearcher(
 							$"SELECT Size FROM Win32_LogicalDisk WHERE DeviceID = '{drive}'");
-						foreach (ManagementObject vol in searcher.Get())
+						foreach (ManagementObject vol in searcher.Get().Cast<ManagementObject>())
 						{
 							if (long.TryParse(vol["Size"]?.ToString(), out long size))
 								return size;
@@ -3006,21 +2952,13 @@ namespace SecureServerBackup.WinForm
 				.Select(volume => volume.PartitionStyle)
 				.FirstOrDefault(style => !string.IsNullOrWhiteSpace(style)) ?? "GPT";
 
-			long[] targetSizes = orderedVolumes
-				.Select(volume => volume.TargetSize > 0 ? volume.TargetSize : volume.Size)
-				.ToArray();
+			long[] targetSizes = [.. orderedVolumes.Select(volume => volume.TargetSize > 0 ? volume.TargetSize : volume.Size)];
 
-			string[] fileSystems = orderedVolumes
-				.Select(GetSupportedRestoreFileSystem)
-				.ToArray();
+			string[] fileSystems = [.. orderedVolumes.Select(GetSupportedRestoreFileSystem)];
 
-			string[] labels = orderedVolumes
-				.Select(volume => string.IsNullOrWhiteSpace(volume.Label) ? $"Restore{volume.PartitionNumber}" : volume.Label)
-				.ToArray();
+			string[] labels = [.. orderedVolumes.Select(volume => string.IsNullOrWhiteSpace(volume.Label) ? $"Restore{volume.PartitionNumber}" : volume.Label)];
 
-			string[] partitionTypes = orderedVolumes
-				.Select(volume => volume.PartitionType ?? string.Empty)
-				.ToArray();
+			string[] partitionTypes = [.. orderedVolumes.Select(volume => volume.PartitionType ?? string.Empty)];
 
 			long targetDiskCapacityBytes = GetTargetDiskCapacityBytes(targetDiskNumber);
 			long requestedTotalBytes = targetSizes.Sum();
@@ -3147,25 +3085,6 @@ namespace SecureServerBackup.WinForm
 		internal static RestoreTargetKind DetermineRestoreTargetKind(string? backupType, string? filePath, IEnumerable<string> backupItems)
 		{
 			return RestoreWorkflowHelper.DetermineRestoreTargetKind(backupType, filePath, backupItems);
-		}
-
-		private static bool IsDiskBackupSurface(string itemText)
-		{
-			return itemText.Contains("PHYSICALDRIVE", StringComparison.OrdinalIgnoreCase);
-		}
-
-		private static bool IsVolumeBackupSurface(string itemText)
-		{
-			if (string.IsNullOrWhiteSpace(itemText))
-			{
-				return false;
-			}
-
-			string trimmed = itemText.Trim();
-			return trimmed.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase) ||
-				   trimmed.StartsWith("\\?\\Volume{", StringComparison.OrdinalIgnoreCase) ||
-				   trimmed.EndsWith(@":\", StringComparison.OrdinalIgnoreCase) ||
-				   (trimmed.Length == 2 && char.IsLetter(trimmed[0]) && trimmed[1] == ':');
 		}
 
 		private static bool IsValidRestoreTargetPath(string path)
@@ -3372,7 +3291,7 @@ namespace SecureServerBackup.WinForm
 		#region Restore target tree – volume loading helpers
 
 		/// <summary>Layer 1: ASSOCIATORS query via DeviceID.</summary>
-		private bool TargetTryLoadVolumesViaWMI(DriveTreeItem diskItem, int diskIdx, bool isProtected, bool showHidden)
+		private bool TargetTryLoadVolumesViaSSB(DriveTreeItem diskItem, int diskIdx, bool isProtected, bool showHidden)
 		{
 			bool found = false;
 			try
@@ -3381,7 +3300,7 @@ namespace SecureServerBackup.WinForm
 				using var partSearcher = new ManagementObjectSearcher(
 					$"ASSOCIATORS OF {{Win32_DiskDrive.DeviceID='{deviceId}'}} WHERE AssocClass=Win32_DiskDriveToDiskPartition");
 
-				foreach (ManagementObject partition in partSearcher.Get())
+				foreach (ManagementObject partition in partSearcher.Get().Cast<ManagementObject>())
 				{
 					string? partId = partition["DeviceID"]?.ToString();
 					if (string.IsNullOrWhiteSpace(partId)) continue;
@@ -3390,7 +3309,7 @@ namespace SecureServerBackup.WinForm
 						$"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{partId}'}} WHERE AssocClass=Win32_LogicalDiskToPartition");
 
 					bool hasLogical = false;
-					foreach (ManagementObject logical in logSearcher.Get())
+					foreach (ManagementObject logical in logSearcher.Get().Cast<ManagementObject>())
 					{
 						hasLogical = true;
 						string? dl = logical["DeviceID"]?.ToString();
@@ -3402,12 +3321,12 @@ namespace SecureServerBackup.WinForm
 						found |= TargetAddHiddenPartition(diskItem, partition, diskIdx, isProtected);
 				}
 			}
-			catch (Exception ex) { Debug.WriteLine($"TargetTryLoadVolumesViaWMI: {ex.Message}"); }
+			catch (Exception ex) { Debug.WriteLine($"TargetTryLoadVolumesViaSSB: {ex.Message}"); }
 			return found;
 		}
 
 		/// <summary>Layer 2: DiskIndex partition query.</summary>
-		private bool TargetTryLoadVolumesViaAltWMI(DriveTreeItem diskItem, int diskIdx, bool isProtected, bool showHidden)
+		private bool TargetTryLoadVolumesViaAltSSB(DriveTreeItem diskItem, int diskIdx, bool isProtected, bool showHidden)
 		{
 			bool found = false;
 			try
@@ -3415,14 +3334,14 @@ namespace SecureServerBackup.WinForm
 				using var partSearcher = new ManagementObjectSearcher(
 					$"SELECT * FROM Win32_DiskPartition WHERE DiskIndex = {diskIdx}");
 
-				foreach (ManagementObject partition in partSearcher.Get())
+				foreach (ManagementObject partition in partSearcher.Get().Cast<ManagementObject>())
 				{
 					string? partId = partition["DeviceID"]?.ToString();
 					using var logSearcher = new ManagementObjectSearcher(
 						$"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{partId}'}} WHERE AssocClass=Win32_LogicalDiskToPartition");
 
 					bool hasLogical = false;
-					foreach (ManagementObject logical in logSearcher.Get())
+					foreach (ManagementObject logical in logSearcher.Get().Cast<ManagementObject>())
 					{
 						hasLogical = true;
 						string? dl = logical["DeviceID"]?.ToString();
@@ -3434,7 +3353,7 @@ namespace SecureServerBackup.WinForm
 						found |= TargetAddHiddenPartition(diskItem, partition, diskIdx, isProtected);
 				}
 			}
-			catch (Exception ex) { Debug.WriteLine($"TargetTryLoadVolumesViaAltWMI: {ex.Message}"); }
+			catch (Exception ex) { Debug.WriteLine($"TargetTryLoadVolumesViaAltSSB: {ex.Message}"); }
 			return found;
 		}
 
@@ -3550,7 +3469,7 @@ namespace SecureServerBackup.WinForm
 					$"ASSOCIATORS OF {{Win32_LogicalDisk.DeviceID='{osDriveLetter}:'}} " +
 					"WHERE AssocClass=Win32_LogicalDiskToPartition");
 
-				foreach (ManagementObject partition in ldSearcher.Get())
+				foreach (ManagementObject partition in ldSearcher.Get().Cast<ManagementObject>())
 				{
 					string? partId = partition["DeviceID"]?.ToString();
 					if (string.IsNullOrWhiteSpace(partId)) continue;
@@ -3559,7 +3478,7 @@ namespace SecureServerBackup.WinForm
 						$"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{partId}'}} " +
 						"WHERE AssocClass=Win32_DiskDriveToDiskPartition");
 
-					foreach (ManagementObject drive in ddSearcher.Get())
+					foreach (ManagementObject drive in ddSearcher.Get().Cast<ManagementObject>())
 					{
 						if (int.TryParse(drive["Index"]?.ToString(), out int diskIdx) &&
 							!indexes.Contains(diskIdx))
@@ -3575,7 +3494,7 @@ namespace SecureServerBackup.WinForm
 					using var relSearcher = new ManagementObjectSearcher(
 						$"ASSOCIATORS OF {{Win32_LogicalDisk.DeviceID='{osDriveLetter}:'}} WHERE AssocClass=Win32_LogicalDiskToPartition");
 
-					foreach (ManagementObject partition in relSearcher.Get())
+					foreach (ManagementObject partition in relSearcher.Get().Cast<ManagementObject>())
 					{
 						if (int.TryParse(partition["DiskIndex"]?.ToString(), out int diskIdx) &&
 							!indexes.Contains(diskIdx))
@@ -3661,7 +3580,7 @@ namespace SecureServerBackup.WinForm
 					BackupLogger.LogInfo(RestoreLogJobName, "Volume format started", $"Target: {targetPath}; File system: {GetSupportedRestoreFileSystem(orderedVolumes[0])}; Label: {orderedVolumes[0].Label}");
 					FormatTargetVolume(targetPath, GetSupportedRestoreFileSystem(orderedVolumes[0]), orderedVolumes[0].Label);
 					BackupLogger.LogInfo(RestoreLogJobName, "Volume format completed", $"Target: {targetPath}");
-					return new List<string> { targetPath };
+					return [targetPath];
 				}
 
 				return null;
@@ -3708,7 +3627,7 @@ namespace SecureServerBackup.WinForm
 			{
 				using var searcher = new ManagementObjectSearcher(
 					$"SELECT Size FROM Win32_DiskDrive WHERE Index = {targetDiskNumber}");
-				foreach (ManagementObject disk in searcher.Get())
+				foreach (ManagementObject disk in searcher.Get().Cast<ManagementObject>())
 				{
 					if (long.TryParse(disk["Size"]?.ToString(), out long size))
 					{

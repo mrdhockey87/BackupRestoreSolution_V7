@@ -1674,18 +1674,13 @@ namespace SecureServerBackup.WinForms
 			try
 			{
 				BackupJob job = CreateJobFromInput();
-
-				CheckBackupServiceHelper cbsh = new(this);
-				bool serviceOk = await cbsh.CheckBackupServiceAsync();
-				if (!serviceOk)
+				bool started = await RunBackupJobHelper.RunBackupJobAsync(this, job);
+				if (!started)
 				{
-					CustomDialogService.ShowError("The backup service is not running or is not responding. Please ensure the service is installed and running before starting a backup.", "Service Error");
 					return;
 				}
 
-				await RunBackupJobHelper.RunBackupJobAsync(this,job);
-
-				ShowSuccess("Backup completed successfully!", "Success");
+				ShowSuccess("Backup started successfully!", "Success");
 				DialogResult = DialogResult.OK;
 				Close();
 			}

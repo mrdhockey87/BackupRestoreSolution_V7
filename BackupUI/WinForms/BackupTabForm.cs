@@ -130,16 +130,6 @@ namespace SecureServerBackup.WinForms
 
 			this.ResumeLayout();
 			ResizeBackupJobCards();
-
-			// Refresh restore/verify/mount lists when backup status changes
-			// This ensures all tabs stay in sync when backups complete
-			//LoadRestoreBackups();
-			//LoadVerifyBackups();
-			/*
-			if (mountBackupTabView != null && !mountBackupTabView.IsDisposed)
-			{
-				mountBackupTabView.RefreshAvailableBackups();
-			}*/
 		}
 
 		private JobsControl CreateBackupJobCard(BackupJob job)
@@ -158,9 +148,8 @@ namespace SecureServerBackup.WinForms
 		public void ResizeBackupJobCards()
 		{
 			int parentWidth = this.Width;
-			//int width = Math.Max(flowJobs.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 20, parentWidth);
 			int scrollBarWidth = SystemInformation.VerticalScrollBarWidth/2;
-			int width = flowJobs.ClientSize.Width - scrollBarWidth; // SystemInformation.VerticalScrollBarWidth;
+			int width = flowJobs.ClientSize.Width - scrollBarWidth;
 			System.Diagnostics.Debug.WriteLine($"width  - {width}");
 
 			foreach (Control control in flowJobs.Controls)
