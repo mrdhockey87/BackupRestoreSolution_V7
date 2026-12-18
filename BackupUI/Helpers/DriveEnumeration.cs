@@ -221,13 +221,10 @@ namespace SecureServerBackup.Helpers
 										Parent = volumeItem
 									});
 
-									if (_showHiddenPartitions)
-									{
-										diskItem.Children.Add(volumeItem);
-										volumesFound = true;
-									}
+									diskItem.Children.Add(volumeItem);
+									volumesFound = true;
 
-									System.Diagnostics.Debug.WriteLine($"      {(_showHiddenPartitions ? "Added" : "Skipped (hidden)")} system volume: {volumeType}");
+									System.Diagnostics.Debug.WriteLine($"      Added hidden system volume to model: {volumeType} (visible={_showHiddenPartitions})");
 									break; // Found matching volume
 								}
 							}

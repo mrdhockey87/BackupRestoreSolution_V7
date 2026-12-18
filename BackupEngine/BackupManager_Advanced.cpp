@@ -1917,6 +1917,47 @@ extern "C" {
                     userExclusionCount,
                     metadataFragment.c_str());
 
+                if (hImage == INVALID_HANDLE_VALUE) {
+                    LogWarning(L"BackupDisk: Volume capture failed; refreshing VSS snapshot and retrying once for: " + volume);
+                    if (callback) callback(progressBase + 15, L"Capture failed; refreshing volume snapshot and retrying...");
+
+                    vssManager.Cleanup();
+                    Sleep(5000);
+
+                    wchar_t retrySnapshotPath[MAX_PATH] = { 0 };
+                    std::wstring retrySourcePath = volume;
+                    HRESULT retryHr = vssManager.Initialize();
+                    if (SUCCEEDED(retryHr)) {
+                        retryHr = vssManager.CreateVolumeSnapshot(retrySourcePath.c_str(), retrySnapshotPath, MAX_PATH);
+                        if (SUCCEEDED(retryHr)) {
+                            retrySourcePath = retrySnapshotPath;
+                            LogInfo(L"BackupDisk: Refreshed VSS snapshot for retry: " + std::wstring(retrySnapshotPath));
+                        }
+                        else {
+                            LogWarning(L"BackupDisk: Refreshed VSS snapshot failed; retrying with direct volume path. HR=" + std::to_wstring(retryHr));
+                            retrySourcePath = volume;
+                        }
+                    }
+                    else {
+                        LogWarning(L"BackupDisk: VSS re-initialize failed; retrying with direct volume path. HR=" + std::to_wstring(retryHr));
+                        retrySourcePath = volume;
+                    }
+
+                    if (!retrySourcePath.empty() && retrySourcePath.back() != L'\\') {
+                        retrySourcePath += L'\\';
+                    }
+
+                    hImage = CaptureToWimImage(
+                        hWim,
+                        retrySourcePath.c_str(),
+                        imageName.c_str(),
+                        callback,
+                        nullptr,
+                        userExclusions,
+                        userExclusionCount,
+                        metadataFragment.c_str());
+                }
+
                 // CaptureToWimImage returns:
                 //   - INVALID_HANDLE_VALUE (0xFFFFFFFF) on failure
                 //   - Valid handle on normal success  

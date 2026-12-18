@@ -196,6 +196,33 @@ public sealed class BackupWindowNewSelectionTests
 		Assert.Null(parent.IsChecked);
 	}
 
+	[Fact]
+	public void DriveTreeItem_WhenDiskChecked_SelectsHiddenPartitionChild()
+	{
+		DriveTreeItem disk = new()
+		{
+			Name = "Disk 0",
+			ItemType = DriveTreeItemType.Disk,
+			FullPath = @"\\.\PHYSICALDRIVE0",
+			IsSelectionEnabled = true
+		};
+
+		DriveTreeItem hiddenPartition = new()
+		{
+			Name = "EFI System Partition",
+			ItemType = DriveTreeItemType.Volume,
+			FullPath = @"\\?\Volume{hidden}\",
+			IsHiddenPartition = true,
+			IsSelectionEnabled = true,
+			Parent = disk
+		};
+
+		disk.Children.Add(hiddenPartition);
+		disk.IsChecked = true;
+
+		Assert.True(hiddenPartition.IsChecked);
+	}
+
 	[Theory]
 	[InlineData("SERVER01")]
 	[InlineData("HV-CLONE-1")]

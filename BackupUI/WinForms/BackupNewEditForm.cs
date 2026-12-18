@@ -711,7 +711,7 @@ namespace SecureServerBackup.WinForms
 			}
 		}
 
-		private static TreeNode CreateTreeNode(DriveTreeItem item)
+		private TreeNode CreateTreeNode(DriveTreeItem item)
 		{
 			var node = new TreeNode(item.DisplayName ?? string.Empty)
 			{
@@ -721,17 +721,27 @@ namespace SecureServerBackup.WinForms
 
 			foreach (DriveTreeItem child in item.Children)
 			{
+				if (child.IsHiddenPartition && !_showHiddenPartitions)
+				{
+					continue;
+				}
+
 				node.Nodes.Add(CreateTreeNode(child));
 			}
 
 			return node;
 		}
 
-		private static void RebuildNodeChildren(TreeNode node, DriveTreeItem item)
+		private void RebuildNodeChildren(TreeNode node, DriveTreeItem item)
 		{
 			node.Nodes.Clear();
 			foreach (DriveTreeItem child in item.Children)
 			{
+				if (child.IsHiddenPartition && !_showHiddenPartitions)
+				{
+					continue;
+				}
+
 				node.Nodes.Add(CreateTreeNode(child));
 			}
 		}

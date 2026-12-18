@@ -153,6 +153,23 @@ public sealed class CloneExecutionHelperVerificationTests : IDisposable
 		Assert.Contains("Parent locator present but parent file not found", ex.Message, StringComparison.Ordinal);
 	}
 
+	[Fact]
+	public void TryResolvePhysicalDiskNumber_WhenDevicePathProvided_ExtractsDiskNumber()
+	{
+		Assert.True(SecureServerBackupCommon.HyperVBackupTreeHelper.TryResolvePhysicalDiskNumber(@"\\.\PHYSICALDRIVE5", out int dotDiskNumber));
+		Assert.Equal(5, dotDiskNumber);
+
+		Assert.True(SecureServerBackupCommon.HyperVBackupTreeHelper.TryResolvePhysicalDiskNumber(@"\\?\PHYSICALDRIVE12", out int extendedDiskNumber));
+		Assert.Equal(12, extendedDiskNumber);
+	}
+
+	[Fact]
+	public void TryResolvePhysicalDiskNumber_WhenPathIsNotDiskOrDriveLetter_ReturnsFalse()
+	{
+		Assert.False(SecureServerBackupCommon.HyperVBackupTreeHelper.TryResolvePhysicalDiskNumber(@"\\?\Volume{1234}\", out int diskNumber));
+		Assert.Equal(-1, diskNumber);
+	}
+
 	public void Dispose()
 	{
 		CloneExecutionHelper.ResetTestOverrides();

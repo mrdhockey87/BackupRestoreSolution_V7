@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.14.04";
+        private static readonly string version_fallback_number = "7.4.14.07";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -69,6 +69,15 @@ namespace SecureServerBackup
 /*
  *  Note: I still need to implentent the file&folder with multi restore points as it does not work correctly now. mdail 12/13/2026
  *  
+ *  Version 7.4.14.07 Fixed disk source selection so hidden EFI, Recovery, and System Reserved partitions
+ *                    remain selected in the model when Show Hidden Partitions is unchecked, while hidden nodes
+ *                    stay hidden in the backup drive tree. Checking the disk now selects all hidden partitions. mdail 12/18/2026
+ *  Version 7.4.14.06 Added one automatic in-process retry for Clone to Virtual Disk disk-volume capture.
+ *                    When WIM capture fails, the engine now waits briefly, refreshes the VSS snapshot, and retries
+ *                    once before returning the original volume capture failure. mdail 12/18/2026
+ *  Version 7.4.14.05 Fixed Clone to Virtual Disk and Clone Hyper-V disk jobs that used a drive letter source
+ *                    such as C:\. Added shared WMI physical disk resolution so clone capture passes the correct
+ *                    PHYSICALDRIVE disk number to the backup engine. mdail 12/18/2026
  *  Version 7.4.14.04 Reordered RunBackupJob flow to prompt first, then check service/start backup, and
  *                    now interrupt the BackupNewEditForm UI flow when service check or backup start fails. mdail 12/17/2026
  *  Version 7.4.14.03 Minor code cleanup and modernatization. Also checnge the Run now so it check then installs

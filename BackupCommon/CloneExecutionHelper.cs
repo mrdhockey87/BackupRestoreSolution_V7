@@ -56,8 +56,7 @@ namespace SecureServerBackupCommon
 				{
 					string diskPath = job.SourcePaths.FirstOrDefault(path => !string.IsNullOrWhiteSpace(path))
 						?? throw new InvalidOperationException("Clone to Virtual Disk requires a selected source disk.");
-					string diskNumStr = diskPath.Replace("\\\\?\\PHYSICALDRIVE", "").Replace("\\\\.\\PHYSICALDRIVE", "");
-					if (!int.TryParse(diskNumStr, out int diskNum))
+					if (!HyperVBackupTreeHelper.TryResolvePhysicalDiskNumber(diskPath, out int diskNum, progressCallback == null ? null : message => progressCallback(0, message)))
 					{
 						throw new InvalidOperationException($"Invalid disk path format: {diskPath}");
 					}
@@ -98,12 +97,12 @@ namespace SecureServerBackupCommon
 					{
 						var errorBuffer = new StringBuilder(4096);
 						BackupEngineInterop.GetLastErrorMessage(errorBuffer, errorBuffer.Capacity);
-						throw new InvalidOperationException($"Volume capture for virtual disk clone failed: {errorBuffer}");
-					}
-				}
+							throw new InvalidOperationException($"Volume capture for virtual disk clone failed: {errorBuffer}");
+							}
+						}
 
-				progressCallback(70, "Creating virtual disk from archive...");
-				result = cloneAsDisk
+						progressCallback!(70, "Creating virtual disk from archive...");
+						result = cloneAsDisk
 					? BackupEngineInterop.RestoreArchiveToVhdxAsDisk(temporaryArchivePath, virtualDiskPath, progressCallback)
 					: BackupEngineInterop.RestoreArchiveToVhdxAsVolume(temporaryArchivePath, virtualDiskPath, progressCallback);
 
@@ -272,8 +271,7 @@ namespace SecureServerBackupCommon
 				string temporaryArchivePath = Path.Combine(temporaryArchiveDirectory, $"{job.Name}.ssb");
 				string diskPath = job.SourcePaths.FirstOrDefault(path => !string.IsNullOrWhiteSpace(path))
 					?? throw new InvalidOperationException("Clone Hyper-V System requires a selected source disk.");
-				string diskNumStr = diskPath.Replace("\\\\?\\PHYSICALDRIVE", "").Replace("\\\\.\\PHYSICALDRIVE", "");
-				if (!int.TryParse(diskNumStr, out int diskNum))
+				if (!HyperVBackupTreeHelper.TryResolvePhysicalDiskNumber(diskPath, out int diskNum, progressCallback == null ? null : message => progressCallback(0, message)))
 				{
 					throw new InvalidOperationException($"Invalid disk path format: {diskPath}");
 				}
@@ -295,7 +293,7 @@ namespace SecureServerBackupCommon
 					throw new InvalidOperationException($"Disk capture for Clone Hyper-V System failed: {errorBuffer}");
 				}
 
-				progressCallback(70, "Creating virtual disk from archive...");
+				progressCallback!(70, "Creating virtual disk from archive...");
 				result = BackupEngineInterop.RestoreArchiveToVhdxAsDisk(temporaryArchivePath, virtualDiskPath, progressCallback);
 
 				if (result != 0)
