@@ -129,7 +129,8 @@ namespace SecureServerBackupService
 			}
 			catch (IOException ex) when (IsExpectedPipeDisconnect(ex))
 			{
-				BackupLogger.LogServiceWarning("Named pipe client communication IO failed.  message = " + (message ?? "null"), ex.Message);
+				// Normal client shutdown/disconnect. Keep this out of the warning log because
+				// short-lived UI commands routinely close a pipe after receiving a response.
 			}
 			catch (Exception ex)
 			{

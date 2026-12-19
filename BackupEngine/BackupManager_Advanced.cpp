@@ -521,6 +521,7 @@ static bool IsIgnorableWimCaptureError(DWORD errorCode) {
         case ERROR_FILE_NOT_FOUND:
         case ERROR_PATH_NOT_FOUND:
         case ERROR_INVALID_NAME:
+        case ERROR_CLOUD_FILE_ACCESS_DENIED:
             return true;
         default:
             return false;

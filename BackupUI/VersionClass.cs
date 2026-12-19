@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.14.07";
+        private static readonly string version_fallback_number = "7.4.14.08";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -69,6 +69,9 @@ namespace SecureServerBackup
 /*
  *  Note: I still need to implentent the file&folder with multi restore points as it does not work correctly now. mdail 12/13/2026
  *  
+ *  Version 7.4.14.08 Fixed recurring named-pipe broken-disconnect warnings and disk clone capture failures
+ *                    caused by Win32 error 395 (ERROR_CLOUD_FILE_ACCESS_DENIED). Cloud-backed placeholder files
+ *                    are now skipped as ignorable capture errors instead of terminating the volume image. mdail 12/19/2026
  *  Version 7.4.14.07 Fixed disk source selection so hidden EFI, Recovery, and System Reserved partitions
  *                    remain selected in the model when Show Hidden Partitions is unchecked, while hidden nodes
  *                    stay hidden in the backup drive tree. Checking the disk now selects all hidden partitions. mdail 12/18/2026
