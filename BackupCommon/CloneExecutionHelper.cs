@@ -164,7 +164,10 @@ namespace SecureServerBackupCommon
 			{
 				if (!HyperVBackupTreeHelper.TryResolvePhysicalDiskNumber(sourcePath, out int diskNumber, logger))
 				{
-					throw new InvalidOperationException($"Invalid disk path format: {sourcePath}");
+					if (!TryUseSingleResolvedDiskFallback(sourcePath, sourceDisks, logger, out diskNumber))
+					{
+						throw new InvalidOperationException($"Invalid disk path format: {sourcePath}");
+					}
 				}
 
 				if (!sourceDisks.TryGetValue(diskNumber, out List<string>? groupedSources))
@@ -177,6 +180,25 @@ namespace SecureServerBackupCommon
 			}
 
 			return sourceDisks;
+		}
+
+		internal static bool TryUseSingleResolvedDiskFallback(
+			string sourcePath,
+			IReadOnlyDictionary<int, List<string>> resolvedSourceDisks,
+			Action<string>? logger,
+			out int diskNumber)
+		{
+			diskNumber = -1;
+			if (string.IsNullOrWhiteSpace(sourcePath) ||
+				!sourcePath.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase) ||
+				resolvedSourceDisks.Count != 1)
+			{
+				return false;
+			}
+
+			diskNumber = resolvedSourceDisks.Keys.Single();
+			logger?.Invoke($"[WARNING] Could not resolve hidden volume '{sourcePath}' independently; it will be grouped with the only resolved physical disk, \\\\.\\PHYSICALDRIVE{diskNumber}.");
+			return true;
 		}
 
 		internal static string BuildVirtualDiskPathForDisk(string defaultVirtualDiskPath, int diskNumber, bool multipleDisks)

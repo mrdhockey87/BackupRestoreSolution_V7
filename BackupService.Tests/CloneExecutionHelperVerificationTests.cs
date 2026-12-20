@@ -186,6 +186,46 @@ public sealed class CloneExecutionHelperVerificationTests : IDisposable
 	}
 
 	[Fact]
+	public void TryResolvePhysicalDiskNumber_WhenVolumeGuidHasNoDriveLetter_ResolvesBackingDisk()
+	{
+		using var volumeSearcher = new ManagementObjectSearcher("SELECT DeviceID, DriveLetter FROM Win32_Volume");
+		ManagementObject? hiddenVolume = volumeSearcher.Get()
+			.Cast<ManagementObject>()
+			.FirstOrDefault(volume =>
+				string.IsNullOrWhiteSpace(volume["DriveLetter"]?.ToString()) &&
+				!string.IsNullOrWhiteSpace(volume["DeviceID"]?.ToString()) &&
+				volume["DeviceID"]!.ToString()!.Contains(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase));
+
+		if (hiddenVolume == null)
+		{
+			return;
+		}
+
+		string volumeGuidPath = hiddenVolume["DeviceID"]!.ToString()!;
+
+		Assert.True(SecureServerBackupCommon.HyperVBackupTreeHelper.TryResolvePhysicalDiskNumber(volumeGuidPath, out int diskNumber));
+		Assert.True(diskNumber >= 0);
+	}
+
+	[Fact]
+	public void TryUseSingleResolvedDiskFallback_WhenHiddenVolumeAndOneKnownDisk_GroupsWithKnownDisk()
+	{
+		var resolvedDisks = new Dictionary<int, List<string>>
+		{
+			[3] = [@"C:\"]
+		};
+
+		bool resolved = SecureServerBackupCommon.CloneExecutionHelper.TryUseSingleResolvedDiskFallback(
+			@"\\?\Volume{93f24654-5468-48be-b16e-34e0b5686389}\",
+			resolvedDisks,
+			_ => { },
+			out int diskNumber);
+
+		Assert.True(resolved);
+		Assert.Equal(3, diskNumber);
+	}
+
+	[Fact]
 	public void TryResolvePhysicalDiskNumber_WhenPathIsNotDiskOrDriveLetter_ReturnsFalse()
 	{
 		Assert.False(SecureServerBackupCommon.HyperVBackupTreeHelper.TryResolvePhysicalDiskNumber(@"\\?\Volume{1234}\", out int diskNumber));

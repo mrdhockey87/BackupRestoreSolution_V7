@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Buffers.Binary;
 using System.Linq;
 using System.Management;
+using System.Runtime.InteropServices;
 using SecureServerBackupCommon;
 
 namespace SecureServerBackupCommon
@@ -114,6 +116,12 @@ namespace SecureServerBackupCommon
 				string normalizedVolume = NormalizeVolumeDevicePath(sourcePath);
 				logger?.Invoke($"[INFO] Resolving volume '{normalizedVolume}' to a physical disk...");
 
+				if (TryResolveVolumeGuidUsingDiskExtents(normalizedVolume, out diskNumber))
+				{
+					logger?.Invoke($"[INFO] Successfully resolved volume '{normalizedVolume}' to \\\\.\\PHYSICALDRIVE{diskNumber}");
+					return true;
+				}
+
 				using var volumeSearcher = new ManagementObjectSearcher(
 					"SELECT DeviceID, DriveLetter FROM Win32_Volume");
 
@@ -132,6 +140,34 @@ namespace SecureServerBackupCommon
 					{
 						logger?.Invoke($"[INFO] Successfully resolved volume '{normalizedVolume}' to \\\\.\\PHYSICALDRIVE{diskNumber}");
 						return true;
+					}
+
+					using var volumePartitionSearcher = new ManagementObjectSearcher("SELECT Antecedent, Dependent FROM Win32_VolumeToPartition");
+					foreach (ManagementObject relation in volumePartitionSearcher.Get().Cast<ManagementObject>())
+					{
+						ManagementBaseObject? antecedent = relation["Antecedent"] as ManagementBaseObject;
+						ManagementBaseObject? dependent = relation["Dependent"] as ManagementBaseObject;
+						string? antecedentDeviceId = antecedent?["DeviceID"]?.ToString();
+						string? partitionDeviceId = dependent?["DeviceID"]?.ToString();
+
+						if (string.IsNullOrWhiteSpace(antecedentDeviceId) ||
+							string.IsNullOrWhiteSpace(partitionDeviceId) ||
+							!string.Equals(NormalizeVolumeDevicePath(antecedentDeviceId), normalizedVolume, StringComparison.OrdinalIgnoreCase))
+						{
+							continue;
+						}
+
+						string escapedPartitionDeviceId = partitionDeviceId.Replace("'", "''", StringComparison.Ordinal);
+						using var diskSearcher = new ManagementObjectSearcher(
+							$"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{escapedPartitionDeviceId}'}} WHERE AssocClass = Win32_DiskDriveToDiskPartition");
+						foreach (ManagementObject disk in diskSearcher.Get().Cast<ManagementObject>())
+						{
+							if (disk["Index"] != null && int.TryParse(disk["Index"].ToString(), out diskNumber))
+							{
+								logger?.Invoke($"[INFO] Successfully resolved volume '{normalizedVolume}' to \\\\.\\PHYSICALDRIVE{diskNumber}");
+								return true;
+							}
+						}
 					}
 
 					foreach (ManagementObject partition in volume.GetRelated(
@@ -179,6 +215,88 @@ namespace SecureServerBackupCommon
 			}
 
 			return volumePath.Trim().TrimEnd('\\');
+		}
+
+		private const uint IoctlVolumeGetVolumeDiskExtents = 0x00070000;
+
+		[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+		private static extern nint CreateFileW(
+			string lpFileName,
+			uint dwDesiredAccess,
+			uint dwShareMode,
+			nint lpSecurityAttributes,
+			uint dwCreationDisposition,
+			uint dwFlagsAndAttributes,
+			nint hTemplateFile);
+
+		[DllImport("kernel32.dll", SetLastError = true)]
+		[return: MarshalAs(UnmanagedType.Bool)]
+		private static extern bool DeviceIoControl(
+			nint hDevice,
+			uint dwIoControlCode,
+			nint lpInBuffer,
+			uint nInBufferSize,
+			byte[] lpOutBuffer,
+			uint nOutBufferSize,
+			out uint lpBytesReturned,
+			nint lpOverlapped);
+
+		[DllImport("kernel32.dll", SetLastError = true)]
+		[return: MarshalAs(UnmanagedType.Bool)]
+		private static extern bool CloseHandle(nint hObject);
+
+		private static bool TryResolveVolumeGuidUsingDiskExtents(string normalizedVolume, out int diskNumber)
+		{
+			diskNumber = -1;
+			if (string.IsNullOrWhiteSpace(normalizedVolume) || !normalizedVolume.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase))
+			{
+				return false;
+			}
+
+			nint volumeHandle = CreateFileW(
+				normalizedVolume + "\\",
+				0,
+				7,
+				nint.Zero,
+				3,
+				0,
+				nint.Zero);
+
+			if (volumeHandle == nint.Zero || volumeHandle == new nint(-1))
+			{
+				return false;
+			}
+
+			try
+			{
+				byte[] buffer = new byte[4096];
+				if (!DeviceIoControl(
+					volumeHandle,
+					IoctlVolumeGetVolumeDiskExtents,
+					nint.Zero,
+					0,
+					buffer,
+					(uint)buffer.Length,
+					out _,
+					nint.Zero))
+				{
+					return false;
+				}
+
+				uint extentCount = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(0, 4));
+				if (extentCount == 0)
+				{
+					return false;
+				}
+
+				const int diskExtentOffset = 8;
+				diskNumber = (int)BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(diskExtentOffset, 4));
+				return diskNumber >= 0;
+			}
+			finally
+			{
+				CloseHandle(volumeHandle);
+			}
 		}
 
 		public static bool TryGetPhysicalDriveNumber(string? path, out int diskNumber)

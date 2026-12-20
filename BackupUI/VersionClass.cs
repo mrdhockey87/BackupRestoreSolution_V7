@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.14.13";
+        private static readonly string version_fallback_number = "7.4.14.16";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -69,6 +69,15 @@ namespace SecureServerBackup
 /*
  *  Note: I still need to implentent the file&folder with multi restore points as it does not work correctly now. mdail 12/13/2026
  *  
+ *  Version 7.4.14.16 Fixed final hidden-volume Clone-to-VHDX grouping failure. When exactly one physical
+ *                    disk is resolved and a hidden volume GUID cannot be mapped independently, the app now
+ *                    safely groups that hidden volume with the known single disk for one multi-partition VHDX. mdail 12/20/2026
+ *  Version 7.4.14.15 Hardened hidden volume GUID resolution for Clone-to-VHDX with direct disk-extents
+ *                    lookup and Win32_VolumeToPartition relationship fallback for EFI, recovery, and
+ *                    system-reserved volumes that have no drive letter. mdail 12/20/2026
+ *  Version 7.4.14.14 Fixed hidden multi-partition volume GUID resolution for Clone-to-VHDX. The app now
+ *                    uses IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS to map a volume GUID directly to its backing
+ *                    physical disk, with WMI fallback for environments that do not expose disk extents. mdail 12/20/2026
  *  Version 7.4.14.13 Fixed Clone-to-VHDX multi-partition volume GUID resolution. Volume selections are now
  *                    matched through Win32_Volume without invalid WQL escaping, with drive-letter and disk
  *                    partition association fallbacks added for hidden volumes. mdail 12/20/2026
