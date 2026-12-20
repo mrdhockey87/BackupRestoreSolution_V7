@@ -327,6 +327,16 @@ extern "C" {
         const wchar_t* targetVolume,
         ProgressCallback callback);
 
+    BACKUPENGINE_API int RestoreArchiveToVhdxAsDisk(
+        const wchar_t* archivePath,
+        const wchar_t* vhdxPath,
+        ProgressCallback callback);
+
+    BACKUPENGINE_API int RestoreArchiveToVhdxAsVolume(
+        const wchar_t* archivePath,
+        const wchar_t* vhdxPath,
+        ProgressCallback callback);
+
     BACKUPENGINE_API int RestoreBootDiskAsHyperV(
         const wchar_t* backupPath,
         const wchar_t* vmName,

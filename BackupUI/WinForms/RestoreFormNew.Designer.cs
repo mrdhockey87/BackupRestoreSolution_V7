@@ -77,6 +77,9 @@ namespace SecureServerBackup.WinForm
 			tlpHyperVDiskRow = new TableLayoutPanel();
 			txtHyperVVirtualDiskPath = new TextBox();
 			btnBrowseHyperVDisk = new Button();
+			lblHyperVVirtualDiskRestoreMode = new Label();
+			rbHyperVVirtualDiskKeepLayout = new RadioButton();
+			rbHyperVVirtualDiskSingleVolume = new RadioButton();
 			lblAfterRestore = new Label();
 			rbLeaveHyperVDiskDetached = new RadioButton();
 			chkAttachToExistingHyperVVm = new RadioButton();
@@ -811,16 +814,22 @@ namespace SecureServerBackup.WinForm
 			pnlRegularHyperVRestore.ColumnCount = 1;
 			pnlRegularHyperVRestore.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
 			pnlRegularHyperVRestore.Controls.Add(tlpHyperVDiskRow, 0, 1);
-			pnlRegularHyperVRestore.Controls.Add(lblAfterRestore, 0, 2);
-			pnlRegularHyperVRestore.Controls.Add(rbLeaveHyperVDiskDetached, 0, 3);
-			pnlRegularHyperVRestore.Controls.Add(chkAttachToExistingHyperVVm, 0, 4);
-			pnlRegularHyperVRestore.Controls.Add(rbCreateNewHyperVVm, 0, 5);
-			pnlRegularHyperVRestore.Controls.Add(pnlExistingHyperVVmOptions, 0, 6);
-			pnlRegularHyperVRestore.Controls.Add(pnlNewHyperVVmOptions, 0, 7);
+			pnlRegularHyperVRestore.Controls.Add(lblHyperVVirtualDiskRestoreMode, 0, 2);
+			pnlRegularHyperVRestore.Controls.Add(rbHyperVVirtualDiskKeepLayout, 0, 3);
+			pnlRegularHyperVRestore.Controls.Add(rbHyperVVirtualDiskSingleVolume, 0, 4);
+			pnlRegularHyperVRestore.Controls.Add(lblAfterRestore, 0, 5);
+			pnlRegularHyperVRestore.Controls.Add(rbLeaveHyperVDiskDetached, 0, 6);
+			pnlRegularHyperVRestore.Controls.Add(chkAttachToExistingHyperVVm, 0, 7);
+			pnlRegularHyperVRestore.Controls.Add(rbCreateNewHyperVVm, 0, 8);
+			pnlRegularHyperVRestore.Controls.Add(pnlExistingHyperVVmOptions, 0, 9);
+			pnlRegularHyperVRestore.Controls.Add(pnlNewHyperVVmOptions, 0, 10);
 			pnlRegularHyperVRestore.Controls.Add(lblVhdPath, 0, 0);
 			pnlRegularHyperVRestore.Location = new Point(3, 211);
 			pnlRegularHyperVRestore.Name = "pnlRegularHyperVRestore";
-			pnlRegularHyperVRestore.RowCount = 8;
+			pnlRegularHyperVRestore.RowCount = 11;
+			pnlRegularHyperVRestore.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
+			pnlRegularHyperVRestore.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
+			pnlRegularHyperVRestore.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
 			pnlRegularHyperVRestore.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
 			pnlRegularHyperVRestore.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
 			pnlRegularHyperVRestore.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
@@ -867,23 +876,54 @@ namespace SecureServerBackup.WinForm
 			btnBrowseHyperVDisk.UseVisualStyleBackColor = true;
 			btnBrowseHyperVDisk.Click += BrowseHyperVVirtualDisk_Click;
 			// 
+			// lblHyperVVirtualDiskRestoreMode
+			// 
+			lblHyperVVirtualDiskRestoreMode.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+			lblHyperVVirtualDiskRestoreMode.Location = new Point(3, 40);
+			lblHyperVVirtualDiskRestoreMode.Name = "lblHyperVVirtualDiskRestoreMode";
+			lblHyperVVirtualDiskRestoreMode.Size = new Size(280, 17);
+			lblHyperVVirtualDiskRestoreMode.TabIndex = 2;
+			lblHyperVVirtualDiskRestoreMode.Text = "Restore mode:";
+			// 
+			// rbHyperVVirtualDiskKeepLayout
+			// 
+			rbHyperVVirtualDiskKeepLayout.Checked = true;
+			rbHyperVVirtualDiskKeepLayout.Location = new Point(3, 63);
+			rbHyperVVirtualDiskKeepLayout.Name = "rbHyperVVirtualDiskKeepLayout";
+			rbHyperVVirtualDiskKeepLayout.Size = new Size(470, 14);
+			rbHyperVVirtualDiskKeepLayout.TabIndex = 3;
+			rbHyperVVirtualDiskKeepLayout.TabStop = true;
+			rbHyperVVirtualDiskKeepLayout.Text = "Keep original disk layout (restore all partitions)";
+			rbHyperVVirtualDiskKeepLayout.UseVisualStyleBackColor = true;
+			rbHyperVVirtualDiskKeepLayout.CheckedChanged += HyperVVirtualDiskRestoreMode_Changed;
+			// 
+			// rbHyperVVirtualDiskSingleVolume
+			// 
+			rbHyperVVirtualDiskSingleVolume.Location = new Point(3, 83);
+			rbHyperVVirtualDiskSingleVolume.Name = "rbHyperVVirtualDiskSingleVolume";
+			rbHyperVVirtualDiskSingleVolume.Size = new Size(470, 14);
+			rbHyperVVirtualDiskSingleVolume.TabIndex = 4;
+			rbHyperVVirtualDiskSingleVolume.Text = "Restore a single selected volume only";
+			rbHyperVVirtualDiskSingleVolume.UseVisualStyleBackColor = true;
+			rbHyperVVirtualDiskSingleVolume.CheckedChanged += HyperVVirtualDiskRestoreMode_Changed;
+			// 
 			// lblAfterRestore
 			// 
 			lblAfterRestore.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-			lblAfterRestore.Location = new Point(3, 49);
+			lblAfterRestore.Location = new Point(3, 100);
 			lblAfterRestore.Margin = new Padding(3, 9, 3, 3);
 			lblAfterRestore.Name = "lblAfterRestore";
 			lblAfterRestore.Size = new Size(99, 8);
-			lblAfterRestore.TabIndex = 2;
+			lblAfterRestore.TabIndex = 5;
 			lblAfterRestore.Text = "After restore:";
 			// 
 			// rbLeaveHyperVDiskDetached
 			// 
 			rbLeaveHyperVDiskDetached.Checked = true;
-			rbLeaveHyperVDiskDetached.Location = new Point(3, 63);
+			rbLeaveHyperVDiskDetached.Location = new Point(3, 123);
 			rbLeaveHyperVDiskDetached.Name = "rbLeaveHyperVDiskDetached";
 			rbLeaveHyperVDiskDetached.Size = new Size(259, 14);
-			rbLeaveHyperVDiskDetached.TabIndex = 3;
+			rbLeaveHyperVDiskDetached.TabIndex = 6;
 			rbLeaveHyperVDiskDetached.TabStop = true;
 			rbLeaveHyperVDiskDetached.Text = "Leave the restored virtual disk detached";
 			rbLeaveHyperVDiskDetached.UseVisualStyleBackColor = true;
@@ -891,20 +931,20 @@ namespace SecureServerBackup.WinForm
 			// 
 			// chkAttachToExistingHyperVVm
 			// 
-			chkAttachToExistingHyperVVm.Location = new Point(3, 83);
+			chkAttachToExistingHyperVVm.Location = new Point(3, 143);
 			chkAttachToExistingHyperVVm.Name = "chkAttachToExistingHyperVVm";
 			chkAttachToExistingHyperVVm.Size = new Size(364, 14);
-			chkAttachToExistingHyperVVm.TabIndex = 4;
+			chkAttachToExistingHyperVVm.TabIndex = 7;
 			chkAttachToExistingHyperVVm.Text = "Attach to an existing Hyper-V virtual machine after restore";
 			chkAttachToExistingHyperVVm.UseVisualStyleBackColor = true;
 			chkAttachToExistingHyperVVm.CheckedChanged += ExistingHyperVVmAttach_Changed;
 			// 
 			// rbCreateNewHyperVVm
 			// 
-			rbCreateNewHyperVVm.Location = new Point(3, 103);
+			rbCreateNewHyperVVm.Location = new Point(3, 163);
 			rbCreateNewHyperVVm.Name = "rbCreateNewHyperVVm";
 			rbCreateNewHyperVVm.Size = new Size(422, 14);
-			rbCreateNewHyperVVm.TabIndex = 5;
+			rbCreateNewHyperVVm.TabIndex = 8;
 			rbCreateNewHyperVVm.Text = "Create a new Hyper-V virtual machine using the restored virtual disk";
 			rbCreateNewHyperVVm.UseVisualStyleBackColor = true;
 			rbCreateNewHyperVVm.CheckedChanged += ExistingHyperVVmAttach_Changed;
@@ -916,7 +956,7 @@ namespace SecureServerBackup.WinForm
 			pnlExistingHyperVVmOptions.Controls.Add(lblExistingVm, 0, 0);
 			pnlExistingHyperVVmOptions.Controls.Add(cmbExistingHyperVVm, 0, 1);
 			pnlExistingHyperVVmOptions.Dock = DockStyle.Fill;
-			pnlExistingHyperVVmOptions.Location = new Point(3, 123);
+			pnlExistingHyperVVmOptions.Location = new Point(3, 183);
 			pnlExistingHyperVVmOptions.Name = "pnlExistingHyperVVmOptions";
 			pnlExistingHyperVVmOptions.RowCount = 2;
 			pnlExistingHyperVVmOptions.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
@@ -953,7 +993,7 @@ namespace SecureServerBackup.WinForm
 			pnlNewHyperVVmOptions.Controls.Add(cmbNewHyperVGeneration, 0, 5);
 			pnlNewHyperVVmOptions.Controls.Add(chkStartCreatedHyperVVm, 0, 6);
 			pnlNewHyperVVmOptions.Dock = DockStyle.Fill;
-			pnlNewHyperVVmOptions.Location = new Point(3, 143);
+			pnlNewHyperVVmOptions.Location = new Point(3, 203);
 			pnlNewHyperVVmOptions.Name = "pnlNewHyperVVmOptions";
 			pnlNewHyperVVmOptions.RowCount = 7;
 			pnlNewHyperVVmOptions.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
@@ -1671,6 +1711,9 @@ namespace SecureServerBackup.WinForm
 		private TableLayoutPanel tlpHyperVDiskRow;
 		private TextBox txtHyperVVirtualDiskPath;
 		private Button btnBrowseHyperVDisk;
+		private Label lblHyperVVirtualDiskRestoreMode;
+		private RadioButton rbHyperVVirtualDiskKeepLayout;
+		private RadioButton rbHyperVVirtualDiskSingleVolume;
 		private Label lblAfterRestore;
 		private RadioButton rbLeaveHyperVDiskDetached;
 		private RadioButton chkAttachToExistingHyperVVm;

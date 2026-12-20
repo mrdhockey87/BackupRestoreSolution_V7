@@ -771,6 +771,18 @@ namespace SecureServerBackup.WinForm
 			UpdateExistingHyperVVmOptions();
 		}
 
+		private void HyperVVirtualDiskRestoreMode_Changed(object? sender, EventArgs e)
+		{
+			if (_restoreTargetKind == RestoreTargetKind.HyperVVirtualDisk)
+			{
+				_selectedRestoreVolume = null;
+				_selectedRestoreDiskGroup = null;
+			}
+
+			UpdateDestinationHelpText();
+			UpdateRestoreActionState();
+		}
+
 		private void HyperVRestoreTarget_Changed(object? sender, EventArgs e)
 		{
 			UpdateSelectedRestoreTargetKind();
@@ -831,7 +843,35 @@ namespace SecureServerBackup.WinForm
 				ApplyDefaultNewHyperVVmSettings();
 			}
 
+			UpdateHyperVVirtualDiskRestoreModeOptions();
 			UpdateExistingHyperVVmOptions();
+		}
+
+		private void UpdateHyperVVirtualDiskRestoreModeOptions()
+		{
+			if (rbHyperVVirtualDiskKeepLayout == null || rbHyperVVirtualDiskSingleVolume == null)
+			{
+				return;
+			}
+
+			bool hasMetadataLayout = _diskRestorePlan?.HasMetadata == true;
+			rbHyperVVirtualDiskKeepLayout.Enabled = hasMetadataLayout;
+
+			if (!hasMetadataLayout)
+			{
+				rbHyperVVirtualDiskSingleVolume.Checked = true;
+			}
+			else if (!rbHyperVVirtualDiskKeepLayout.Checked && !rbHyperVVirtualDiskSingleVolume.Checked)
+			{
+				rbHyperVVirtualDiskKeepLayout.Checked = true;
+			}
+		}
+
+		private bool ShouldPreserveDiskLayoutForHyperVVirtualDiskRestore()
+		{
+			return _restoreTargetKind == RestoreTargetKind.HyperVVirtualDisk &&
+				rbHyperVVirtualDiskKeepLayout?.Checked == true &&
+				_diskRestorePlan?.HasMetadata == true;
 		}
 
 		private void UpdateExistingHyperVVmOptions()
@@ -1083,7 +1123,9 @@ namespace SecureServerBackup.WinForm
 				RestoreTargetKind.Disk => "Disk restore: choose a target hard drive. It will be formatted and repartitioned. The currently booted system disk cannot be selected.",
 				RestoreTargetKind.Volume => "Volume restore: choose a target volume. It will be formatted before restore. Boot/system volumes are excluded.",
 				RestoreTargetKind.HyperVVm => $"Hyper-V VM restore: import the selected Hyper-V backup as a virtual machine.{hyperVVmSubText}",
-				RestoreTargetKind.HyperVVirtualDisk => "Hyper-V virtual disk restore: write the restored backup into a .vhdx file, then optionally attach that disk to an existing Hyper-V VM.",
+				RestoreTargetKind.HyperVVirtualDisk => ShouldPreserveDiskLayoutForHyperVVirtualDiskRestore()
+					? "Hyper-V virtual disk restore: keep original disk layout (all partitions) in the .vhdx, then optionally attach it to a Hyper-V VM."
+					: "Hyper-V virtual disk restore: restore a single selected volume into the .vhdx, then optionally attach it to a Hyper-V VM.",
 				_ => "File/folder restore: enter the target location on the left. Local and network paths are supported."
 			};
 		}
@@ -1230,8 +1272,11 @@ namespace SecureServerBackup.WinForm
 			if (!ValidateRestore())
 				return;
 
-			if ((_restoreTargetKind == RestoreTargetKind.Disk || _restoreTargetKind == RestoreTargetKind.Volume) &&
-				!await PromptVolumeSelectionAndSizingAsync())
+			bool shouldPromptForSelection = _restoreTargetKind == RestoreTargetKind.Disk ||
+				_restoreTargetKind == RestoreTargetKind.Volume ||
+				(_restoreTargetKind == RestoreTargetKind.HyperVVirtualDisk && !ShouldPreserveDiskLayoutForHyperVVirtualDiskRestore());
+
+			if (shouldPromptForSelection && !await PromptVolumeSelectionAndSizingAsync())
 			{
 				return;
 			}
@@ -1279,14 +1324,16 @@ namespace SecureServerBackup.WinForm
 		/// </summary>
 		private async Task<bool> PromptVolumeSelectionAndSizingAsync()
 		{
-			// Only needed for disk and volume restore kinds with restore metadata.
-			if (_restoreTargetKind != RestoreTargetKind.Disk &&
-				_restoreTargetKind != RestoreTargetKind.Volume)
+			bool isDiskTarget = _restoreTargetKind == RestoreTargetKind.Disk;
+			bool isVolumeTarget = _restoreTargetKind == RestoreTargetKind.Volume;
+			bool isHyperVVirtualDiskSingleVolume = _restoreTargetKind == RestoreTargetKind.HyperVVirtualDisk && !ShouldPreserveDiskLayoutForHyperVVirtualDiskRestore();
+
+			if (!isDiskTarget && !isVolumeTarget && !isHyperVVirtualDiskSingleVolume)
 			{
 				return true;
 			}
 
-			if (_restoreTargetKind == RestoreTargetKind.Disk && !EnsureDiskRestorePlanLoaded())
+			if (isDiskTarget && !EnsureDiskRestorePlanLoaded())
 			{
 				if (await TryPromptSingleVolumeFallbackSizingAsync())
 				{
@@ -1301,7 +1348,7 @@ namespace SecureServerBackup.WinForm
 
 			if (_diskRestorePlan == null || !_diskRestorePlan.HasMetadata)
 			{
-				if (_restoreTargetKind == RestoreTargetKind.Volume)
+				if (isVolumeTarget || isHyperVVirtualDiskSingleVolume)
 				{
 					await TryPromptSingleVolumeFallbackSizingAsync();
 				}
@@ -1335,13 +1382,15 @@ namespace SecureServerBackup.WinForm
 				TargetSize = (long)v.PartitionLengthBytes
 			}).ToList();
 
-			bool isDiskOrHyperV = _restoreTargetKind == RestoreTargetKind.Disk || _isHyperVBackupPoint;
+			bool isDiskOrHyperV = _restoreTargetKind == RestoreTargetKind.Disk ||
+				_restoreTargetKind == RestoreTargetKind.HyperVVirtualDisk ||
+				_isHyperVBackupPoint;
 
 			// Step 1 – volume selection dialog (skip only when not needed)
 			IReadOnlyList<VolumeInfo> volumesToResize;
 			bool isGroupRestore;
 
-			if (_restoreTargetKind == RestoreTargetKind.Volume && volumes.Count == 1)
+			if ((_restoreTargetKind == RestoreTargetKind.Volume || _restoreTargetKind == RestoreTargetKind.HyperVVirtualDisk) && volumes.Count == 1)
 			{
 				// Single-volume restore: no selection prompt needed, go straight to sizing.
 				volumesToResize = volumes;
@@ -1701,6 +1750,14 @@ namespace SecureServerBackup.WinForm
 					return false;
 				}
 
+				if (ShouldPreserveDiskLayoutForHyperVVirtualDiskRestore() && !EnsureDiskRestorePlanLoaded())
+				{
+					CustomDialogService.ShowError(this,
+						"Keep original disk layout requires disk reconstruction metadata in the selected backup.",
+						"Restore Metadata Required");
+					return false;
+				}
+
 				if (chkAttachToExistingHyperVVm.Checked)
 				{
 					string selectedVm = cmbExistingHyperVVm.SelectedItem?.ToString() ?? string.Empty;
@@ -1741,7 +1798,9 @@ namespace SecureServerBackup.WinForm
 
 			if (_diskRestorePlan?.HasMetadata == true)
 			{
-				txtDestinationHelp.Text = $"Disk reconstruction plan loaded for Disk {_diskRestorePlan.SourceDiskNumber}. The target layout will be rebuilt from metadata and user-selected partition sizing.";
+				txtDestinationHelp.Text = _restoreTargetKind == RestoreTargetKind.HyperVVirtualDisk
+					? "Hyper-V virtual disk restore metadata loaded. Choose whether to keep the original partition layout or restore a single volume."
+					: $"Disk reconstruction plan loaded for Disk {_diskRestorePlan.SourceDiskNumber}. The target layout will be rebuilt from metadata and user-selected partition sizing.";
 			}
 
 			return true;
@@ -1839,11 +1898,10 @@ namespace SecureServerBackup.WinForm
 			}
 
 			Directory.CreateDirectory(Path.GetDirectoryName(virtualDiskPath) ?? throw new InvalidOperationException("Invalid Hyper-V virtual disk path."));
-
-			bool restoreAsDisk = _restoreTargetKind == RestoreTargetKind.Disk;
+			bool keepOriginalLayout = ShouldPreserveDiskLayoutForHyperVVirtualDiskRestore();
 
 			callback(5, "Creating or preparing Hyper-V virtual disk...");
-			PrepareHyperVVirtualDiskFile(virtualDiskPath, restoreAsDisk);
+			PrepareHyperVVirtualDiskFile(virtualDiskPath, keepOriginalLayout);
 
 			callback(10, "Mounting Hyper-V virtual disk...");
 			var mountResult = BackupMountManager.MountVirtualDisk(virtualDiskPath, readOnly: false);
@@ -1858,24 +1916,21 @@ namespace SecureServerBackup.WinForm
 
 			try
 			{
-				string targetVolumePath;
-				if (restoreAsDisk)
+				int mountedDiskNumber = GetDiskNumberForDriveLetter(mountedDriveRoot);
+				int result;
+
+				if (keepOriginalLayout)
 				{
-					callback(12, "Preparing virtual disk volume layout...");
-					targetVolumePath = CreateVolumeOnDiskForHyperVRestore(GetDiskNumberForDriveLetter(mountedDriveRoot));
+					callback(12, "Rebuilding original partition layout in the target VHDX...");
+					result = RestoreDiskLayoutToMountedTarget(preparedBackupPath, mountedDiskNumber, callback);
 				}
 				else
 				{
-					targetVolumePath = mountedDriveRoot;
+					callback(12, "Preparing target volume for single-volume restore...");
+					string targetVolumePath = CreateVolumeOnDiskForHyperVRestore(mountedDiskNumber);
+					int imageIndex = _selectedRestoreVolume?.ImageIndex ?? _diskRestorePlan?.ImageIndex ?? 1;
+					result = BackupEngineInterop.RestoreVolumeFromImage(preparedBackupPath, imageIndex, targetVolumePath, false, callback);
 				}
-
-				int imageIndex = _diskRestorePlan?.ImageIndex ?? 1;
-
-				int result = restoreAsDisk
-					? (_diskRestorePlan?.HasMetadata == true
-						? BackupEngineInterop.RestoreDiskFromImage(preparedBackupPath, imageIndex, GetDiskNumberForDriveLetter(mountedDriveRoot), false, callback)
-						: BackupEngineInterop.RestoreDisk(preparedBackupPath, GetDiskNumberForDriveLetter(mountedDriveRoot), false, callback))
-					: BackupEngineInterop.RestoreVolumeFromImage(preparedBackupPath, imageIndex, targetVolumePath, false, callback);
 
 				if (result != 0)
 				{
@@ -1905,6 +1960,70 @@ namespace SecureServerBackup.WinForm
 				callback(95, $"Creating Hyper-V VM '{NewName}'...");
 				CreateNewHyperVVm(NewName, NewPath, virtualDiskPath, Generation, StartNew);
 			}
+		}
+
+		private int RestoreDiskLayoutToMountedTarget(string preparedBackupPath, int targetDiskNumber, BackupEngineInterop.ProgressCallback callback)
+		{
+			if (_diskRestorePlan?.HasMetadata != true)
+			{
+				throw new InvalidOperationException("Disk reconstruction metadata is required to preserve original layout.");
+			}
+
+			var ordered = (_selectedRestoreDiskGroup?.Count > 0
+					? _selectedRestoreDiskGroup
+					: _selectedRestoreVolume is not null
+						? new[] { _selectedRestoreVolume }
+						: _diskRestorePlan.Volumes.Select((v, idx) => new VolumeInfo
+						{
+							ImageIndex = v.ImageIndex > 0 ? v.ImageIndex : idx + 1,
+							Label = !string.IsNullOrWhiteSpace(v.SourceVolumeLabel) ? v.SourceVolumeLabel : $"Volume {v.PartitionNumber}",
+							Size = (long)v.PartitionLengthBytes,
+							UsedSpace = 0,
+							PartitionNumber = v.PartitionNumber,
+							PartitionOffsetBytes = v.PartitionOffsetBytes,
+							PartitionLengthBytes = v.PartitionLengthBytes,
+							PartitionStyle = v.PartitionStyle,
+							PartitionType = v.PartitionType,
+							SourceVolumeGuidPath = v.SourceVolumeGuidPath,
+							SourceVolumeMountPath = v.SourceVolumeMountPath,
+							IsBootVolume = v.IsBootVolume,
+							IsSystemVolume = v.IsSystemVolume,
+							FileSystem = v.SourceFileSystem,
+							IsResizable = true,
+							TargetSize = (long)v.PartitionLengthBytes
+						}))
+				.OrderBy(v => v.PartitionOffsetBytes)
+				.ThenBy(v => v.PartitionNumber)
+				.ToList();
+
+			if (ordered.Count == 0)
+			{
+				throw new InvalidOperationException("No restore volumes are available for the selected disk backup.");
+			}
+
+			var targetVolumePaths = TryReuseExistingTargetVolumes(targetDiskNumber, ordered)
+				?? PrepareDiskTargetVolumes(targetDiskNumber, ordered);
+
+			int lastResult = 0;
+			for (int i = 0; i < ordered.Count; i++)
+			{
+				var volume = ordered[i];
+				int pct = 12 + (int)((i / (double)ordered.Count) * 78);
+				callback(pct, $"Restoring partition {i + 1} of {ordered.Count}: {volume.Label}...");
+				lastResult = BackupEngineInterop.RestoreVolumeFromImage(
+					preparedBackupPath,
+					volume.ImageIndex,
+					targetVolumePaths[i],
+					false,
+					callback);
+				if (lastResult != 0)
+				{
+					return lastResult;
+				}
+			}
+
+			callback(90, "Original disk layout restore completed in target VHDX.");
+			return 0;
 		}
 
 		#endregion
@@ -2706,6 +2825,8 @@ namespace SecureServerBackup.WinForm
 				Debug.WriteLine($"LoadDiskRestorePlan exception: {ex.Message}");
 				_diskRestorePlan = null;
 			}
+
+			UpdateHyperVVirtualDiskRestoreModeOptions();
 		}
 
 		#endregion

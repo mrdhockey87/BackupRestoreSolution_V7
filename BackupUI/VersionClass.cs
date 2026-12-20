@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.14.08";
+        private static readonly string version_fallback_number = "7.4.14.12";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -69,6 +69,18 @@ namespace SecureServerBackup
 /*
  *  Note: I still need to implentent the file&folder with multi restore points as it does not work correctly now. mdail 12/13/2026
  *  
+ *  Version 7.4.14.12 Added Hyper-V VHDX restore mode choice: keep original multi-partition disk layout
+ *                    or restore a single selected volume only. Keep-layout now rebuilds partition
+ *                    metadata inside the target VHDX; single-volume mode restores one selected image. mdail 12/20/2026
+ *  Version 7.4.14.11 Grouped Clone-to-VHDX volume selections by source physical disk so same-disk volumes
+ *                    clone into one multi-partition VHDX and cross-disk selections generate separate
+ *                    disk-matched VHDX outputs with per-output retention protection. mdail 12/20/2026
+ *  Version 7.4.14.10 Reworked disk Clone-to-VHDX to use direct VirtDisk source cloning from
+ *                    \\.\PHYSICALDRIVE paths (no DISM/image-apply stage). CloneExecutionHelper now calls
+ *                    RestoreArchiveToVhdxAsDisk with the physical source disk path for disk clone flows. mdail 12/20/2026
+ *  Version 7.4.14.09 Added native RestoreArchiveToVhdxAsDisk and RestoreArchiveToVhdxAsVolume exports.
+ *                    Completed disk clone conversion now creates and partitions an expandable VHDX, applies
+ *                    the archived Windows image, repairs boot configuration, and leaves no output on failure. mdail 12/20/2026
  *  Version 7.4.14.08 Fixed recurring named-pipe broken-disconnect warnings and disk clone capture failures
  *                    caused by Win32 error 395 (ERROR_CLOUD_FILE_ACCESS_DENIED). Cloud-backed placeholder files
  *                    are now skipped as ignorable capture errors instead of terminating the volume image. mdail 12/19/2026

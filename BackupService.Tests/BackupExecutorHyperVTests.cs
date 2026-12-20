@@ -337,6 +337,30 @@ public sealed class BackupExecutorHyperVTests
     }
 
     [Fact]
+    public void ResolveCloneSourceDisks_WhenMultipleVolumesFromSameDisk_GroupsIntoSingleDisk()
+    {
+        var job = new BackupJob
+        {
+            Target = BackupTarget.Volume,
+            SourcePaths = [@"\\.\PHYSICALDRIVE3", @"\\?\PHYSICALDRIVE3"]
+        };
+
+        Dictionary<int, List<string>> groups = CloneExecutionHelper.ResolveCloneSourceDisks(job);
+
+        Assert.Single(groups);
+        Assert.True(groups.ContainsKey(3));
+        Assert.Equal(2, groups[3].Count);
+    }
+
+    [Fact]
+    public void BuildVirtualDiskPathForDisk_WhenMultipleDisks_AppendsPhysicalDriveSuffix()
+    {
+        string result = CloneExecutionHelper.BuildVirtualDiskPathForDisk(@"X:\Backups\CDriveClone.vhdx", 5, multipleDisks: true);
+
+        Assert.Equal(@"X:\Backups\CDriveClone_PHYSICALDRIVE5.vhdx", result);
+    }
+
+    [Fact]
     public void BuildFileBackupBatches_WhenSelectionsShareParentFolder_GroupsUnderOneRoot()
     {
         string[] sourcePaths =

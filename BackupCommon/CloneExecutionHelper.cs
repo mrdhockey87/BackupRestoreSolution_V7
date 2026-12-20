@@ -31,59 +31,65 @@ namespace SecureServerBackupCommon
 
 		/// <summary>
 		/// Executes a CloneToVirtualDisk job.
+		/// Returns the created VHDX paths.
 		/// </summary>
-		public static bool ExecuteCloneToVirtualDiskJob(BackupJob job, BackupEngineInterop.ProgressCallback progressCallback)
+		public static IReadOnlyList<string> ExecuteCloneToVirtualDiskJob(BackupJob job, BackupEngineInterop.ProgressCallback progressCallback)
 		{
 			ArgumentNullException.ThrowIfNull(job);
 			ArgumentNullException.ThrowIfNull(progressCallback);
 
 			string virtualDiskPath = job.GetVirtualDiskClonePath();
 			bool cloneAsDisk = job.ShouldCloneToVirtualDiskAsDisk();
+			var createdVirtualDisks = new List<string>();
 
 			progressCallback(0, cloneAsDisk
 				? $"Cloning selected source into virtual disk {Path.GetFileName(virtualDiskPath)}..."
 				: $"Cloning selected volume into virtual disk {Path.GetFileName(virtualDiskPath)}...");
 
-			string temporaryArchiveDirectory = Path.Combine(Path.GetTempPath(), "SecureServerBackup", "VirtualDiskClone", Guid.NewGuid().ToString("N"));
-			Directory.CreateDirectory(temporaryArchiveDirectory);
-
-			string temporaryArchivePath = Path.Combine(temporaryArchiveDirectory, $"{job.Name}.ssb");
-
-			try
+			if (cloneAsDisk)
 			{
-				int result;
-				if (cloneAsDisk)
+				Dictionary<int, List<string>> sourceDisks = ResolveCloneSourceDisks(job, message => progressCallback(0, message));
+				List<int> orderedDiskNumbers = sourceDisks.Keys.OrderBy(diskNumber => diskNumber).ToList();
+				bool multipleDisks = orderedDiskNumbers.Count > 1;
+
+				for (int index = 0; index < orderedDiskNumbers.Count; index++)
 				{
-					string diskPath = job.SourcePaths.FirstOrDefault(path => !string.IsNullOrWhiteSpace(path))
-						?? throw new InvalidOperationException("Clone to Virtual Disk requires a selected source disk.");
-					if (!HyperVBackupTreeHelper.TryResolvePhysicalDiskNumber(diskPath, out int diskNum, progressCallback == null ? null : message => progressCallback(0, message)))
+					int diskNumber = orderedDiskNumbers[index];
+					string outputVhdxPath = BuildVirtualDiskPathForDisk(virtualDiskPath, diskNumber, multipleDisks);
+					string sourceDiskPath = $@"\\.\PHYSICALDRIVE{diskNumber}";
+
+					if (multipleDisks)
 					{
-						throw new InvalidOperationException($"Invalid disk path format: {diskPath}");
+						progressCallback(65, $"Creating virtual disk {index + 1} of {orderedDiskNumbers.Count} from {sourceDiskPath}...");
+					}
+					else
+					{
+						progressCallback(70, "Creating virtual disk directly from selected physical disk...");
 					}
 
-					result = BackupEngineInterop.BackupDisk(
-						diskNum,
-						temporaryArchivePath,
-						job.IncludeSystemState,
-						job.CompressData,
-						null,
-						0,
-						progressCallback,
-						null);
-
+					int result = BackupEngineInterop.RestoreArchiveToVhdxAsDisk(sourceDiskPath, outputVhdxPath, progressCallback);
 					if (result != 0)
 					{
 						var errorBuffer = new StringBuilder(4096);
 						BackupEngineInterop.GetLastErrorMessage(errorBuffer, errorBuffer.Capacity);
-						throw new InvalidOperationException($"Disk capture for virtual disk clone failed: {errorBuffer}");
+						throw new InvalidOperationException($"Virtual disk creation failed for {sourceDiskPath}: {errorBuffer}");
 					}
+
+					createdVirtualDisks.Add(outputVhdxPath);
 				}
-				else
+			}
+			else
+			{
+				string temporaryArchiveDirectory = Path.Combine(Path.GetTempPath(), "SecureServerBackup", "VirtualDiskClone", Guid.NewGuid().ToString("N"));
+				Directory.CreateDirectory(temporaryArchiveDirectory);
+				string temporaryArchivePath = Path.Combine(temporaryArchiveDirectory, $"{job.Name}.ssb");
+
+				try
 				{
 					string volumePath = job.SourcePaths.FirstOrDefault(path => !string.IsNullOrWhiteSpace(path))
 						?? throw new InvalidOperationException("Clone to Virtual Disk requires a selected source volume.");
 
-					result = BackupEngineInterop.BackupVolume(
+					int result = BackupEngineInterop.BackupVolume(
 						volumePath,
 						temporaryArchivePath,
 						job.IncludeSystemState,
@@ -97,39 +103,97 @@ namespace SecureServerBackupCommon
 					{
 						var errorBuffer = new StringBuilder(4096);
 						BackupEngineInterop.GetLastErrorMessage(errorBuffer, errorBuffer.Capacity);
-							throw new InvalidOperationException($"Volume capture for virtual disk clone failed: {errorBuffer}");
-							}
-						}
+						throw new InvalidOperationException($"Volume capture for virtual disk clone failed: {errorBuffer}");
+					}
 
-						progressCallback!(70, "Creating virtual disk from archive...");
-						result = cloneAsDisk
-					? BackupEngineInterop.RestoreArchiveToVhdxAsDisk(temporaryArchivePath, virtualDiskPath, progressCallback)
-					: BackupEngineInterop.RestoreArchiveToVhdxAsVolume(temporaryArchivePath, virtualDiskPath, progressCallback);
-
-				if (result != 0)
-				{
-					var errorBuffer = new StringBuilder(4096);
-					BackupEngineInterop.GetLastErrorMessage(errorBuffer, errorBuffer.Capacity);
-					throw new InvalidOperationException($"Virtual disk creation failed: {errorBuffer}");
-				}
-			}
-			finally
-			{
-				try
-				{
-					if (Directory.Exists(temporaryArchiveDirectory))
+					progressCallback(70, "Creating virtual disk from archive...");
+					result = BackupEngineInterop.RestoreArchiveToVhdxAsVolume(temporaryArchivePath, virtualDiskPath, progressCallback);
+					if (result != 0)
 					{
-						Directory.Delete(temporaryArchiveDirectory, recursive: true);
+						var errorBuffer = new StringBuilder(4096);
+						BackupEngineInterop.GetLastErrorMessage(errorBuffer, errorBuffer.Capacity);
+						throw new InvalidOperationException($"Virtual disk creation failed: {errorBuffer}");
+					}
+
+					createdVirtualDisks.Add(virtualDiskPath);
+				}
+				finally
+				{
+					try
+					{
+						if (Directory.Exists(temporaryArchiveDirectory))
+						{
+							Directory.Delete(temporaryArchiveDirectory, recursive: true);
+						}
+					}
+					catch (Exception cleanupEx)
+					{
+						Debug.WriteLine($"Temporary virtual disk clone cleanup warning: {cleanupEx.Message}");
 					}
 				}
-				catch (Exception cleanupEx)
-				{
-					Debug.WriteLine($"Temporary virtual disk clone cleanup warning: {cleanupEx.Message}");
-				}
 			}
 
-			progressCallback(100, $"Virtual disk clone completed: {Path.GetFileName(virtualDiskPath)}");
-			return true;
+			if (createdVirtualDisks.Count == 1)
+			{
+				progressCallback(100, $"Virtual disk clone completed: {Path.GetFileName(createdVirtualDisks[0])}");
+			}
+			else
+			{
+				progressCallback(100, $"Virtual disk clone completed: {createdVirtualDisks.Count} VHDX files created.");
+			}
+
+			return createdVirtualDisks;
+		}
+
+		internal static Dictionary<int, List<string>> ResolveCloneSourceDisks(BackupJob job, Action<string>? logger = null)
+		{
+			ArgumentNullException.ThrowIfNull(job);
+
+			var sourceDisks = new Dictionary<int, List<string>>();
+			var distinctSources = job.SourcePaths
+				.Where(path => !string.IsNullOrWhiteSpace(path))
+				.Distinct(StringComparer.OrdinalIgnoreCase)
+				.ToList();
+
+			if (distinctSources.Count == 0)
+			{
+				throw new InvalidOperationException("Clone to Virtual Disk requires at least one selected source.");
+			}
+
+			foreach (string sourcePath in distinctSources)
+			{
+				if (!HyperVBackupTreeHelper.TryResolvePhysicalDiskNumber(sourcePath, out int diskNumber, logger))
+				{
+					throw new InvalidOperationException($"Invalid disk path format: {sourcePath}");
+				}
+
+				if (!sourceDisks.TryGetValue(diskNumber, out List<string>? groupedSources))
+				{
+					groupedSources = new List<string>();
+					sourceDisks[diskNumber] = groupedSources;
+				}
+
+				groupedSources.Add(sourcePath);
+			}
+
+			return sourceDisks;
+		}
+
+		internal static string BuildVirtualDiskPathForDisk(string defaultVirtualDiskPath, int diskNumber, bool multipleDisks)
+		{
+			ArgumentException.ThrowIfNullOrWhiteSpace(defaultVirtualDiskPath);
+
+			if (!multipleDisks)
+			{
+				return defaultVirtualDiskPath;
+			}
+
+			string directory = Path.GetDirectoryName(defaultVirtualDiskPath)
+				?? throw new InvalidOperationException("Clone destination path is invalid.");
+			string fileNameWithoutExtension = Path.GetFileNameWithoutExtension(defaultVirtualDiskPath);
+			string extension = Path.GetExtension(defaultVirtualDiskPath);
+
+			return Path.Combine(directory, $"{fileNameWithoutExtension}_PHYSICALDRIVE{diskNumber}{extension}");
 		}
 
 		/// <summary>
@@ -276,25 +340,9 @@ namespace SecureServerBackupCommon
 					throw new InvalidOperationException($"Invalid disk path format: {diskPath}");
 				}
 
-				int result = BackupEngineInterop.BackupDisk(
-					diskNum,
-					temporaryArchivePath,
-					job.IncludeSystemState,
-					job.CompressData,
-					null,
-					0,
-					progressCallback,
-					null);
-
-				if (result != 0)
-				{
-					var errorBuffer = new StringBuilder(4096);
-					BackupEngineInterop.GetLastErrorMessage(errorBuffer, errorBuffer.Capacity);
-					throw new InvalidOperationException($"Disk capture for Clone Hyper-V System failed: {errorBuffer}");
-				}
-
-				progressCallback!(70, "Creating virtual disk from archive...");
-				result = BackupEngineInterop.RestoreArchiveToVhdxAsDisk(temporaryArchivePath, virtualDiskPath, progressCallback);
+				string sourceDiskPath = $@"\\.\PHYSICALDRIVE{diskNum}";
+				progressCallback!(70, "Creating virtual disk directly from selected physical disk...");
+				int result = BackupEngineInterop.RestoreArchiveToVhdxAsDisk(sourceDiskPath, virtualDiskPath, progressCallback);
 
 				if (result != 0)
 				{

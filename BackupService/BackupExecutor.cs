@@ -443,7 +443,7 @@ namespace SecureServerBackupService
 			}
 		}
 
-		public static void CleanupOldClones(BackupJob job, string latestClonePath, Action<string>? logger)
+		public static void CleanupOldClones(BackupJob job, string latestClonePath, Action<string>? logger, IEnumerable<string>? additionalCurrentRunClonePaths = null)
 		{
 			ArgumentNullException.ThrowIfNull(job);
 
@@ -456,13 +456,27 @@ namespace SecureServerBackupService
 
 			try
 			{
+				var protectedClonePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+				if (!string.IsNullOrWhiteSpace(latestClonePath))
+				{
+					protectedClonePaths.Add(latestClonePath);
+				}
+
+				if (additionalCurrentRunClonePaths != null)
+				{
+					foreach (string currentRunPath in additionalCurrentRunClonePaths.Where(path => !string.IsNullOrWhiteSpace(path)))
+					{
+						protectedClonePaths.Add(currentRunPath);
+					}
+				}
+
 				// For CloneHyperVSystem: directories are created with job name or renamed VM name
 				// For CloneToVirtualDisk: VHDX files are created with job name
 				string[] subdirectories = Directory.GetDirectories(job.DestinationPath);
 
 				// Collect directories matching the job name pattern, excluding the latest clone
 				var matchingDirs = subdirectories
-					.Where(dir => !string.Equals(dir, latestClonePath, StringComparison.OrdinalIgnoreCase))
+					.Where(dir => !protectedClonePaths.Contains(dir))
 					.Where(dir => Path.GetFileName(dir).StartsWith(job.Name, StringComparison.OrdinalIgnoreCase))
 					.Select(dir => new { Path = dir, WriteTime = Directory.GetLastWriteTimeUtc(dir) })
 					.OrderByDescending(x => x.WriteTime)
@@ -491,7 +505,7 @@ namespace SecureServerBackupService
 
 					// Collect VHDX files matching the job name pattern, excluding the latest clone
 					var matchingVhdx = vhdxFiles
-						.Where(vhdx => !string.Equals(vhdx, latestClonePath, StringComparison.OrdinalIgnoreCase))
+						.Where(vhdx => !protectedClonePaths.Contains(vhdx))
 						.Where(vhdx => Path.GetFileNameWithoutExtension(vhdx).StartsWith(job.Name, StringComparison.OrdinalIgnoreCase))
 						.Select(vhdx => new { Path = vhdx, WriteTime = File.GetLastWriteTimeUtc(vhdx) })
 						.OrderByDescending(x => x.WriteTime)
@@ -1152,13 +1166,19 @@ namespace SecureServerBackupService
 									progressCallback?.Invoke(percentage, message);
 								};
 
-								bool cloneSuccess = CloneExecutionHelper.ExecuteCloneToVirtualDiskJob(job, commonCallback);
+								IReadOnlyList<string> createdClonePaths = CloneExecutionHelper.ExecuteCloneToVirtualDiskJob(job, commonCallback);
+								bool cloneSuccess = createdClonePaths.Count > 0;
 
 								if (cloneSuccess)
 								{
 									logger?.Invoke("[CLONE] Clone to Virtual Disk completed successfully");
-									string latestClonePath = job.GetVirtualDiskClonePath();
-									CleanupOldClones(job, latestClonePath, logger);
+									foreach (string clonePath in createdClonePaths)
+									{
+										logger?.Invoke($"[CLONE] Created virtual disk: {clonePath}");
+									}
+
+									string latestClonePath = createdClonePaths[0];
+									CleanupOldClones(job, latestClonePath, logger, createdClonePaths);
 									progressCallback?.Invoke(100, "Clone completed successfully!");
 								}
 								else
