@@ -111,38 +111,48 @@ namespace SecureServerBackupCommon
 
 			try
 			{
-				string normalizedVolume = sourcePath.EndsWith("\\", StringComparison.Ordinal)
-					? sourcePath
-					: sourcePath + "\\";
-				string escapedVolume = normalizedVolume.Replace("\\", "\\\\", StringComparison.Ordinal);
+				string normalizedVolume = NormalizeVolumeDevicePath(sourcePath);
 				logger?.Invoke($"[INFO] Resolving volume '{normalizedVolume}' to a physical disk...");
 
 				using var volumeSearcher = new ManagementObjectSearcher(
-					$"SELECT DeviceID FROM Win32_Volume WHERE DeviceID = '{escapedVolume}'");
+					"SELECT DeviceID, DriveLetter FROM Win32_Volume");
+
 				foreach (ManagementObject volume in volumeSearcher.Get().Cast<ManagementObject>())
 				{
-					object? volumeDeviceId = volume["DeviceID"];
-					if (volumeDeviceId == null)
+					string? volumeDeviceId = volume["DeviceID"]?.ToString();
+					if (string.IsNullOrWhiteSpace(volumeDeviceId) ||
+						!string.Equals(NormalizeVolumeDevicePath(volumeDeviceId), normalizedVolume, StringComparison.OrdinalIgnoreCase))
 					{
 						continue;
 					}
 
-					string escapedVolumeDeviceId = volumeDeviceId.ToString()!.Replace("\\", "\\\\", StringComparison.Ordinal);
-					using var partitionSearcher = new ManagementObjectSearcher(
-						$"ASSOCIATORS OF {{Win32_Volume.DeviceID='{escapedVolumeDeviceId}'}} WHERE AssocClass = Win32_LogicalDiskToPartition");
-
-					foreach (ManagementObject partition in partitionSearcher.Get().Cast<ManagementObject>())
+					string? driveLetter = volume["DriveLetter"]?.ToString();
+					if (!string.IsNullOrWhiteSpace(driveLetter) &&
+						TryResolveDriveLetterToDiskNumber(driveLetter, out diskNumber, logger))
 					{
-						object? partitionDeviceId = partition["DeviceID"];
-						if (partitionDeviceId == null)
-						{
-							continue;
-						}
+						logger?.Invoke($"[INFO] Successfully resolved volume '{normalizedVolume}' to \\\\.\\PHYSICALDRIVE{diskNumber}");
+						return true;
+					}
 
-						using var diskSearcher = new ManagementObjectSearcher(
-							$"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{partitionDeviceId}'}} WHERE AssocClass = Win32_DiskDriveToDiskPartition");
-
-						foreach (ManagementObject disk in diskSearcher.Get().Cast<ManagementObject>())
+					foreach (ManagementObject partition in volume.GetRelated(
+						"Win32_DiskPartition",
+						"Win32_VolumeToPartition",
+						null,
+						null,
+						null,
+						null,
+						false,
+						null).Cast<ManagementObject>())
+					{
+						foreach (ManagementObject disk in partition.GetRelated(
+							"Win32_DiskDrive",
+							"Win32_DiskDriveToDiskPartition",
+							null,
+							null,
+							null,
+							null,
+							false,
+							null).Cast<ManagementObject>())
 						{
 							if (disk["Index"] != null && int.TryParse(disk["Index"].ToString(), out diskNumber))
 							{
@@ -159,6 +169,16 @@ namespace SecureServerBackupCommon
 			}
 
 			return false;
+		}
+
+		private static string NormalizeVolumeDevicePath(string volumePath)
+		{
+			if (string.IsNullOrWhiteSpace(volumePath))
+			{
+				return string.Empty;
+			}
+
+			return volumePath.Trim().TrimEnd('\\');
 		}
 
 		public static bool TryGetPhysicalDriveNumber(string? path, out int diskNumber)

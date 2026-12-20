@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Management;
 using SecureServerBackupCommon;
 using Xunit;
 
@@ -161,6 +163,26 @@ public sealed class CloneExecutionHelperVerificationTests : IDisposable
 
 		Assert.True(SecureServerBackupCommon.HyperVBackupTreeHelper.TryResolvePhysicalDiskNumber(@"\\?\PHYSICALDRIVE12", out int extendedDiskNumber));
 		Assert.Equal(12, extendedDiskNumber);
+	}
+
+	[Fact]
+	public void TryResolvePhysicalDiskNumber_WhenVolumeGuidHasDriveLetter_ResolvesBackingDisk()
+	{
+		using var volumeSearcher = new ManagementObjectSearcher("SELECT DeviceID, DriveLetter FROM Win32_Volume");
+		ManagementObject? volumeWithLetter = volumeSearcher.Get()
+			.Cast<ManagementObject>()
+			.FirstOrDefault(volume => !string.IsNullOrWhiteSpace(volume["DriveLetter"]?.ToString()) &&
+				!string.IsNullOrWhiteSpace(volume["DeviceID"]?.ToString()));
+
+		if (volumeWithLetter == null)
+		{
+			return;
+		}
+
+		string volumeGuidPath = volumeWithLetter["DeviceID"]!.ToString()!;
+
+		Assert.True(SecureServerBackupCommon.HyperVBackupTreeHelper.TryResolvePhysicalDiskNumber(volumeGuidPath, out int diskNumber));
+		Assert.True(diskNumber >= 0);
 	}
 
 	[Fact]

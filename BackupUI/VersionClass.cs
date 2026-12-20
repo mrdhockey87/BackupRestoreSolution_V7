@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.14.12";
+        private static readonly string version_fallback_number = "7.4.14.13";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -69,6 +69,9 @@ namespace SecureServerBackup
 /*
  *  Note: I still need to implentent the file&folder with multi restore points as it does not work correctly now. mdail 12/13/2026
  *  
+ *  Version 7.4.14.13 Fixed Clone-to-VHDX multi-partition volume GUID resolution. Volume selections are now
+ *                    matched through Win32_Volume without invalid WQL escaping, with drive-letter and disk
+ *                    partition association fallbacks added for hidden volumes. mdail 12/20/2026
  *  Version 7.4.14.12 Added Hyper-V VHDX restore mode choice: keep original multi-partition disk layout
  *                    or restore a single selected volume only. Keep-layout now rebuilds partition
  *                    metadata inside the target VHDX; single-volume mode restores one selected image. mdail 12/20/2026
