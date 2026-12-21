@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.14.16";
+        private static readonly string version_fallback_number = "7.4.14.21";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -67,8 +67,25 @@ namespace SecureServerBackup
 
 
 /*
- *  Note: I still need to implentent the file&folder with multi restore points as it does not work correctly now. mdail 12/13/2026
- *  
+ * 
+ *  Version 7.4.14.21 Switched Selected Files and Folder history back to one JobName.ssb archive so each run
+ *                    appends restore points/images in a single file (incremental-style). Selected-files detection
+ *                    now uses archive content too, and selected-files restore points are no longer collapsed to one. mdail 12/21/2026
+ *  Version 7.4.14.20 Fixed Selected Files and Folder restore-point retention. Each run now writes a timestamped
+ *                    _SelectedFiles_ archive, same-day backups are no longer collapsed in the Restore list,
+ *                    and post-backup verification targets the newest selected-files archive. mdail 12/21/2026
+ *  Version 7.4.14.19 Implemented retention-safe Clone-to-VHDX rollover. Existing destination VHDX files are
+ *                    renamed using last-modified timestamps before clone creation, and automatically restored
+ *                    to their original name if clone creation fails; this now applies to disk and volume clones. mdail 12/21/2026
+ *  Version 7.4.14.18 Improved backup progress stall handling. Stall notices now appear in the Current File
+ *                    status area instead of clipped progress text, require three minutes of unchanged percentage
+ *                    and status, and explain that hidden-volume transitions or large writes may take time. mdail 12/21/2026
+ *  Version 7.4.14.17 Fixed successful Clone-to-VHDX jobs being marked failed during post-clone verification
+ *                    and expanded backup progress messages to prevent clipping. VHDX verification now accepts
+ *                    VHDX verification now accepts root-level and PHYSICALDRIVE-suffixed outputs and no longer
+ *                    requires a clone directory. Removed false stall warnings at 100% and expanded progress
+ *                    root-level and PHYSICALDRIVE-suffixed outputs and no longer requires a clone directory.
+ *                    False stall warnings at 100% are suppressed. mdail 12/21/2026
  *  Version 7.4.14.16 Fixed final hidden-volume Clone-to-VHDX grouping failure. When exactly one physical
  *                    disk is resolved and a hidden volume GUID cannot be mapped independently, the app now
  *                    safely groups that hidden volume with the known single disk for one multi-partition VHDX. mdail 12/20/2026

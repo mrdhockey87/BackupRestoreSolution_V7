@@ -226,6 +226,48 @@ public sealed class CloneExecutionHelperVerificationTests : IDisposable
 	}
 
 	[Fact]
+	public void BuildArchivedVirtualDiskPath_UsesLastWriteTimestampAndSanitizesForFilename()
+	{
+		string virtualDiskPath = Path.Combine(_tempDirectory, "CloneJob.vhdx");
+		DateTime lastWrite = new(2026, 12, 20, 14, 26, 0, DateTimeKind.Local);
+
+		string archivedPath = CloneExecutionHelper.BuildArchivedVirtualDiskPath(virtualDiskPath, lastWrite, _ => false);
+
+		Assert.Equal(Path.Combine(_tempDirectory, "CloneJob_Dec-20-2026_02-26_PM.vhdx"), archivedPath);
+	}
+
+	[Fact]
+	public void TryArchiveExistingVirtualDisk_WhenFileExists_RenamesUsingLastWriteTimestamp()
+	{
+		string virtualDiskPath = Path.Combine(_tempDirectory, "CloneJob.vhdx");
+		File.WriteAllText(virtualDiskPath, "existing");
+		File.SetLastWriteTime(virtualDiskPath, new DateTime(2026, 12, 20, 14, 26, 0, DateTimeKind.Local));
+
+		bool archived = CloneExecutionHelper.TryArchiveExistingVirtualDisk(virtualDiskPath, null, out string? archivedPath);
+
+		Assert.True(archived);
+		Assert.NotNull(archivedPath);
+		Assert.False(File.Exists(virtualDiskPath));
+		Assert.True(File.Exists(archivedPath));
+		Assert.Equal("CloneJob_Dec-20-2026_02-26_PM.vhdx", Path.GetFileName(archivedPath));
+	}
+
+	[Fact]
+	public void RestoreArchivedVirtualDiskOnFailure_RestoresOriginalPathFromArchivedFile()
+	{
+		string virtualDiskPath = Path.Combine(_tempDirectory, "CloneJob.vhdx");
+		string archivedPath = Path.Combine(_tempDirectory, "CloneJob_Dec-20-2026_02-26_PM.vhdx");
+		File.WriteAllText(virtualDiskPath, "new-partial");
+		File.WriteAllText(archivedPath, "existing-good");
+
+		CloneExecutionHelper.RestoreArchivedVirtualDiskOnFailure(virtualDiskPath, archivedPath, null);
+
+		Assert.True(File.Exists(virtualDiskPath));
+		Assert.False(File.Exists(archivedPath));
+		Assert.Equal("existing-good", File.ReadAllText(virtualDiskPath));
+	}
+
+	[Fact]
 	public void TryResolvePhysicalDiskNumber_WhenPathIsNotDiskOrDriveLetter_ReturnsFalse()
 	{
 		Assert.False(SecureServerBackupCommon.HyperVBackupTreeHelper.TryResolvePhysicalDiskNumber(@"\\?\Volume{1234}\", out int diskNumber));

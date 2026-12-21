@@ -177,7 +177,7 @@ public sealed class BackupExecutorHyperVTests
     }
 
     [Fact]
-    public void ShouldReplaceExistingFullFileArchive_WhenSelectedFilesBackupUsesJobNameArchive_ReturnsTrue()
+    public void ShouldReplaceExistingFullFileArchive_WhenSelectedFilesHistoryBackup_ReturnsFalse()
     {
         var job = new BackupJob
         {
@@ -187,7 +187,7 @@ public sealed class BackupExecutorHyperVTests
 
         bool result = BackupExecutor.ShouldReplaceExistingFullFileArchive(job, isHyperVBackup: false, isSelectedFilesHistoryBackup: true);
 
-        Assert.True(result);
+        Assert.False(result);
     }
 
     [Fact]
@@ -213,7 +213,7 @@ public sealed class BackupExecutorHyperVTests
             DestinationPath = @"X:\BackupApplications\Files-Folders"
         };
 
-        string archivePath = BackupExecutor.GetSelectedFilesHistoryArchivePathForTest(job, new DateTime(2026, 5, 16, 14, 35, 15));
+        string archivePath = BackupExecutor.GetSelectedFilesHistoryArchivePathForTest(job, new DateTime(2026, 5, 16, 14, 35, 15, 123));
 
         Assert.Equal(@"X:\BackupApplications\Files-Folders\Files-Folder.ssb", archivePath);
     }
@@ -280,8 +280,7 @@ public sealed class BackupExecutorHyperVTests
             };
 
             string cloneRoot = Path.Combine(tempRoot, job.Name);
-            Directory.CreateDirectory(cloneRoot);
-            string rootLevelVhdxPath = Path.Combine(cloneRoot, $"{job.Name}.vhdx");
+            string rootLevelVhdxPath = job.GetVirtualDiskClonePath();
             File.WriteAllBytes(rootLevelVhdxPath, new byte[64]);
 
             string resolvedPath = BackupExecutor.ResolveCloneVerificationVirtualDiskPathForTest(job);
@@ -358,6 +357,36 @@ public sealed class BackupExecutorHyperVTests
         string result = CloneExecutionHelper.BuildVirtualDiskPathForDisk(@"X:\Backups\CDriveClone.vhdx", 5, multipleDisks: true);
 
         Assert.Equal(@"X:\Backups\CDriveClone_PHYSICALDRIVE5.vhdx", result);
+    }
+
+    [Fact]
+    public void ResolveCloneVerificationVirtualDiskPathForTest_WhenMultipleDiskVhdxFilesExist_ReturnsMatchingLargestVhdx()
+    {
+        string tempRoot = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempRoot);
+
+        try
+        {
+            var job = new BackupJob
+            {
+                Name = "System Backup Job",
+                DestinationPath = tempRoot,
+                Type = BackupType.CloneToVirtualDisk
+            };
+
+            string disk3Path = Path.Combine(tempRoot, $"{job.Name}_PHYSICALDRIVE3.vhdx");
+            string disk5Path = Path.Combine(tempRoot, $"{job.Name}_PHYSICALDRIVE5.vhdx");
+            File.WriteAllBytes(disk3Path, new byte[64]);
+            File.WriteAllBytes(disk5Path, new byte[128]);
+
+            string resolvedPath = BackupExecutor.ResolveCloneVerificationVirtualDiskPathForTest(job);
+
+            Assert.Equal(disk5Path, resolvedPath);
+        }
+        finally
+        {
+            Directory.Delete(tempRoot, recursive: true);
+        }
     }
 
     [Fact]

@@ -22,13 +22,14 @@ namespace SecureServerBackup.WinForms
 		private DateTime? waitingStartTime;
 		private readonly Form owner;
 		private int lastProgressPercentage = -1;
+		private string lastProgressMessage = string.Empty;
+		private string lastCurrentFile = string.Empty;
 		private DateTime lastProgressUpdate = DateTime.Now;
 		private bool stallWarningShown = false;
 
 		public BackupProgressForm(Form _owner, Guid jobId, string jobName)
 		{
 			owner = _owner;
-			TopMost = true;
 			this.jobId = jobId;
 			this.jobName = jobName;
 			StartPosition = FormStartPosition.CenterParent;
@@ -37,6 +38,14 @@ namespace SecureServerBackup.WinForms
 			Text = $"Backup Progress: {jobName}";
 		}
 		public bool WasClosedWhileBackupRunning => !isCompleted && !abortRequested;
+
+		public static string BuildProgressStatusText(string currentFile)
+		{
+			string note = "Still processing. The displayed percentage or active volume may change slowly; hidden-volume transitions and large disk writes can take several minutes.";
+			return string.IsNullOrWhiteSpace(currentFile)
+				? note
+				: $"{currentFile}{Environment.NewLine}{Environment.NewLine}{note}";
+		}
 
 		private async Task UpdateProgressAsync()
 		{
@@ -54,28 +63,34 @@ namespace SecureServerBackup.WinForms
 
 				waitingStartTime = null;
 
-				// Track progress for stall detection
-				if (progress.Percentage != lastProgressPercentage)
+				string currentMessage = progress.Message ?? string.Empty;
+				string currentFile = progress.CurrentFile ?? string.Empty;
+
+				// A change in percentage, status message, or current file proves that active work is progressing.
+				if (progress.Percentage != lastProgressPercentage ||
+					!string.Equals(currentMessage, lastProgressMessage, StringComparison.Ordinal) ||
+					!string.Equals(currentFile, lastCurrentFile, StringComparison.Ordinal))
 				{
 					lastProgressPercentage = progress.Percentage;
+					lastProgressMessage = currentMessage;
+					lastCurrentFile = currentFile;
 					lastProgressUpdate = DateTime.Now;
-					stallWarningShown = false; // Reset warning when progress moves
+					stallWarningShown = false;
 				}
 
-				// Warn if progress hasn't moved in 90 seconds (but only warn once per stall)
-				if (progress.IsRunning && DateTime.Now - lastProgressUpdate > TimeSpan.FromSeconds(90) && !stallWarningShown)
+				// Hidden-volume and final-disk-creation phases can keep the percentage unchanged for several minutes.
+				if (progress.IsRunning && progress.Percentage > 0 && progress.Percentage < 100 &&
+					DateTime.Now - lastProgressUpdate > TimeSpan.FromMinutes(3) && !stallWarningShown)
 				{
 					stallWarningShown = true;
-					progressLabel.Text += " (Note: Backup appears to be stalled, but may still be processing)";
 				}
 
 				progressBar.Value = Math.Max(progressBar.Minimum, Math.Min(progressBar.Maximum, progress.Percentage));
-				if (!stallWarningShown)
-				{
-					progressLabel.Text = progress.Message;
-				}
+				progressLabel.Text = currentMessage;
 				percentageLabel.Text = $"{progress.Percentage}%";
-				currentFileTextBox.Text = progress.CurrentFile ?? string.Empty;
+				currentFileTextBox.Text = stallWarningShown
+					? BuildProgressStatusText(currentFile)
+					: currentFile;
 
 				if (progress.IsVerifying)
 				{

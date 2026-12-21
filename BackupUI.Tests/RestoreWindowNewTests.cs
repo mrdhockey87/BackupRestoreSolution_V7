@@ -11,11 +11,30 @@ using Xunit;
 
 using BackupWindowNew = SecureServerBackup.WinForms.BackupNewEditForm;
 using RestoreWindowNew = SecureServerBackup.WinForm.RestoreFormNew;
+using BackupProgressWindow = SecureServerBackup.WinForms.BackupProgressForm;
 
 namespace SecureServerBackup.Tests;
 
 public sealed class RestoreWindowNewTests
 {
+    [Fact]
+    public void BuildProgressStatusText_WhenCurrentFileIsEmpty_ReturnsProcessingNotice()
+    {
+        string result = BackupProgressWindow.BuildProgressStatusText(string.Empty);
+
+        Assert.Contains("Still processing", result, StringComparison.Ordinal);
+        Assert.Contains("hidden-volume transitions", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BuildProgressStatusText_WhenCurrentFileExists_AppendsProcessingNotice()
+    {
+        string result = BackupProgressWindow.BuildProgressStatusText("Backing up: C:\\data\\file.bin");
+
+        Assert.StartsWith("Backing up: C:\\data\\file.bin", result, StringComparison.Ordinal);
+        Assert.Contains("Still processing", result, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ShouldEnableRestoreOptions_WhenFileOrFolderRestore_ReturnsTrue()
     {
@@ -735,7 +754,7 @@ public sealed class BackupWindowNewTreeTests : IDisposable
     }
 
     [Fact]
-    public void GroupRestoreBackupEntries_WhenSelectedFilesJobHasMultipleEntriesSameDay_ReturnsOneEntryForThatDay()
+    public void GroupRestoreBackupEntries_WhenSelectedFilesJobHasMultipleEntriesSameDay_ReturnsAllEntries()
     {
         string dayFolder = Path.Combine(Path.GetTempPath(), nameof(RestoreWindowNewTests), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dayFolder);
@@ -763,9 +782,10 @@ public sealed class BackupWindowNewTreeTests : IDisposable
 
             IReadOnlyList<string> grouped = MainForm.GroupRestoreBackupEntries(job, [first, second, third]);
 
-            Assert.Equal(2, grouped.Count);
+            Assert.Equal(3, grouped.Count);
             Assert.Equal(third, grouped[0]);
             Assert.Equal(second, grouped[1]);
+            Assert.Equal(first, grouped[2]);
         }
         finally
         {

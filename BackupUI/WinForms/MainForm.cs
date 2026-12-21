@@ -1236,19 +1236,7 @@ namespace SecureServerBackup.WinForms
 				.Where(path => !string.IsNullOrWhiteSpace(path))
 				.Distinct(StringComparer.OrdinalIgnoreCase)];
 
-			if (job.Type != BackupType.SelectedFilesAndFolders || job.Target != BackupTarget.FilesAndFolders)
-			{
-				return [.. entries
-					.OrderByDescending(GetRestoreBackupEntryTimestamp)
-					.ThenByDescending(path => path, StringComparer.OrdinalIgnoreCase)];
-			}
-
 			return [.. entries
-				.GroupBy(path => GetRestoreBackupEntryTimestamp(path).Date)
-				.Select(group => group
-					.OrderByDescending(GetRestoreBackupEntryTimestamp)
-					.ThenByDescending(path => path, StringComparer.OrdinalIgnoreCase)
-					.First())
 				.OrderByDescending(GetRestoreBackupEntryTimestamp)
 				.ThenByDescending(path => path, StringComparer.OrdinalIgnoreCase)];
 		}

@@ -54,7 +54,8 @@ namespace SecureServerBackupService
 
 			return !isHyperVBackup &&
 				   job.Target == BackupTarget.FilesAndFolders &&
-				   (job.Type == BackupType.Full || job.Type == BackupType.SelectedFilesAndFolders);
+				   job.Type == BackupType.Full &&
+				   !isSelectedFilesHistoryBackup;
 		}
 
 		private static bool HasHyperVBackupArchive(string destinationPath, bool requireLegacyFullPoint)
@@ -170,8 +171,13 @@ namespace SecureServerBackupService
 				return [];
 			}
 
-			string pattern = $"{jobName}_SelectedFiles_*.ssb";
-			return [.. Directory.GetFiles(destinationPath, pattern, SearchOption.TopDirectoryOnly)
+			string canonicalArchivePath = Path.Combine(destinationPath, $"{jobName}.ssb");
+			string historyPattern = $"{jobName}_SelectedFiles_*.ssb";
+
+			return [.. Directory.GetFiles(destinationPath, historyPattern, SearchOption.TopDirectoryOnly)
+				.Append(canonicalArchivePath)
+				.Where(File.Exists)
+				.Distinct(StringComparer.OrdinalIgnoreCase)
 				.OrderByDescending(File.GetLastWriteTimeUtc)
 				.ThenByDescending(path => path, StringComparer.OrdinalIgnoreCase)];
 		}
@@ -711,17 +717,36 @@ namespace SecureServerBackupService
 			string cloneFolderName = job.RenameHyperVSystem && !string.IsNullOrWhiteSpace(job.RenameHyperVSystemName)
 				? job.RenameHyperVSystemName.Trim()
 				: job.Name;
-			string cloneRootPath = Path.Combine(job.DestinationPath, cloneFolderName);
-
-			if (!Directory.Exists(cloneRootPath))
-			{
-				return string.Empty;
-			}
 
 			if (job.Type == BackupType.CloneToVirtualDisk)
 			{
-				string rootLevelVhdxPath = Path.Combine(cloneRootPath, $"{cloneFolderName}.vhdx");
-				return File.Exists(rootLevelVhdxPath) ? rootLevelVhdxPath : string.Empty;
+				string configuredVhdxPath = job.GetVirtualDiskClonePath();
+				if (File.Exists(configuredVhdxPath))
+				{
+					return configuredVhdxPath;
+				}
+
+				if (Directory.Exists(job.DestinationPath))
+				{
+					string[] matchingVhdxFiles = Directory.GetFiles(job.DestinationPath, "*.vhdx", SearchOption.TopDirectoryOnly)
+						.Where(path => Path.GetFileNameWithoutExtension(path).StartsWith(cloneFolderName, StringComparison.OrdinalIgnoreCase))
+						.OrderByDescending(path => new FileInfo(path).Length)
+						.ThenBy(path => path, StringComparer.OrdinalIgnoreCase)
+						.ToArray();
+
+					if (matchingVhdxFiles.Length > 0)
+					{
+						return matchingVhdxFiles[0];
+					}
+				}
+
+				return string.Empty;
+			}
+
+			string cloneRootPath = Path.Combine(job.DestinationPath, cloneFolderName);
+			if (!Directory.Exists(cloneRootPath))
+			{
+				return string.Empty;
 			}
 
 			return Directory.EnumerateFiles(cloneRootPath, "*.vhd*", SearchOption.AllDirectories)
@@ -1113,6 +1138,8 @@ namespace SecureServerBackupService
 							int lastLoggedPercentage = -1;
 							DateTime lastProgressTime = DateTime.Now;
 
+							int lastChangedPercentage = -1;
+							string lastChangedMessage = string.Empty;
 							nativeCallback = (percentage, message) =>
 							{
 								// Log every 10% increment to track progress
@@ -1122,13 +1149,18 @@ namespace SecureServerBackupService
 									lastLoggedPercentage = percentage;
 								}
 
-								// Detect stalls: if percentage hasn't changed in > 60 seconds, log warning
-								DateTime currentTime = DateTime.Now;
-								if (currentTime - lastProgressTime > TimeSpan.FromSeconds(60))
+								string currentMessage = message ?? string.Empty;
+								if (percentage != lastChangedPercentage || !string.Equals(currentMessage, lastChangedMessage, StringComparison.Ordinal))
 								{
-									logger?.Invoke($"[WARNING] Backup progress appears stalled at {percentage}% for over 60 seconds. Last message: {message}");
+									lastChangedPercentage = percentage;
+									lastChangedMessage = currentMessage;
+									lastProgressTime = DateTime.Now;
 								}
-								lastProgressTime = currentTime;
+								else if (percentage > 0 && percentage < 100 && DateTime.Now - lastProgressTime > TimeSpan.FromMinutes(3))
+								{
+									logger?.Invoke($"[INFO] Backup is still active at {percentage}% with no status change for over 3 minutes. Last message: {message}");
+									lastProgressTime = DateTime.Now;
+								}
 
 								progressCallback(percentage, message ?? $"Progress: {percentage}%");
 							};
@@ -1631,41 +1663,68 @@ namespace SecureServerBackupService
 
 						string backupPath;
 
-						// Hyper-V clone jobs use directory structures instead of .ssb files
+						// Hyper-V clone jobs use directory structures or VHDX files.
 						if (job.Type == BackupType.CloneHyperVSystem || job.Type == BackupType.CloneToVirtualDisk || job.Type == BackupType.ExportHyperVSystem)
 						{
-							// For clone jobs, the backup path is the job folder containing the VHDX/VM files
 							string cloneFolderName = job.RenameHyperVSystem && !string.IsNullOrWhiteSpace(job.RenameHyperVSystemName)
 								? job.RenameHyperVSystemName.Trim()
 								: job.Name;
-							backupPath = Path.Combine(job.DestinationPath, cloneFolderName);
+							backupPath = job.Type == BackupType.CloneToVirtualDisk
+								? job.GetVirtualDiskClonePath()
+								: Path.Combine(job.DestinationPath, cloneFolderName);
 
-							if (!Directory.Exists(backupPath))
+							if (job.Type != BackupType.CloneToVirtualDisk && !Directory.Exists(backupPath))
 							{
 								logger?.Invoke($"[ERROR] Clone directory not found: {backupPath}");
 								return false;
 							}
 
-							string vhdxPath = ResolveCloneVerificationVirtualDiskPath(job);
-							if (!File.Exists(vhdxPath))
+							IReadOnlyList<string> vhdxPaths;
+							if (job.Type == BackupType.CloneToVirtualDisk)
 							{
-								logger?.Invoke($"[ERROR] Clone VHDX file not found: {vhdxPath}");
+								vhdxPaths = Directory.Exists(job.DestinationPath)
+									? Directory.GetFiles(job.DestinationPath, "*.vhdx", SearchOption.TopDirectoryOnly)
+										.Where(path => Path.GetFileNameWithoutExtension(path).StartsWith(job.Name, StringComparison.OrdinalIgnoreCase))
+										.OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+										.ToArray()
+									: Array.Empty<string>();
+							}
+							else
+							{
+								string vhdxPath = ResolveCloneVerificationVirtualDiskPath(job);
+								vhdxPaths = !string.IsNullOrWhiteSpace(vhdxPath) ? [vhdxPath] : Array.Empty<string>();
+							}
+
+							if (vhdxPaths.Count == 0)
+							{
+								logger?.Invoke($"[ERROR] Clone VHDX file not found for job '{job.Name}' in: {job.DestinationPath}");
 								return false;
 							}
 
-							logger?.Invoke($"Clone verification PASSED: Found clone directory and VHDX file");
-							logger?.Invoke($"Clone path: {backupPath}");
-							logger?.Invoke($"VHDX file: {Path.GetFileName(vhdxPath)}");
+							logger?.Invoke($"Clone verification PASSED: Found {vhdxPaths.Count} clone VHDX file(s)");
+							foreach (string vhdxPath in vhdxPaths)
+							{
+								logger?.Invoke($"VHDX file: {vhdxPath}");
+							}
 							progressCallback?.Invoke(100, "Clone verification completed successfully");
 							return true;
 						}
 						else
 						{
 							// Standard backups use .ssb archive files
-							backupPath = Path.Combine(job.DestinationPath, $"{job.Name}.ssb");
-							if (!File.Exists(backupPath))
+							if (job.Type == BackupType.SelectedFilesAndFolders)
 							{
-								logger?.Invoke($"[ERROR] Backup file not found: {backupPath}");
+								IReadOnlyList<string> selectedFilesArchives = GetSelectedFilesHistoryArchives(job.DestinationPath, job.Name);
+								backupPath = selectedFilesArchives.FirstOrDefault() ?? string.Empty;
+							}
+							else
+							{
+								backupPath = Path.Combine(job.DestinationPath, $"{job.Name}.ssb");
+							}
+
+							if (string.IsNullOrWhiteSpace(backupPath) || !File.Exists(backupPath))
+							{
+								logger?.Invoke($"[ERROR] Backup file not found: {Path.Combine(job.DestinationPath, $"{job.Name}.ssb")}");
 								return false;
 							}
 						}

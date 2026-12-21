@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -57,6 +58,7 @@ namespace SecureServerBackupCommon
 					int diskNumber = orderedDiskNumbers[index];
 					string outputVhdxPath = BuildVirtualDiskPathForDisk(virtualDiskPath, diskNumber, multipleDisks);
 					string sourceDiskPath = $@"\\.\PHYSICALDRIVE{diskNumber}";
+					string? archivedExistingVhdxPath = null;
 
 					if (multipleDisks)
 					{
@@ -67,15 +69,25 @@ namespace SecureServerBackupCommon
 						progressCallback(70, "Creating virtual disk directly from selected physical disk...");
 					}
 
-					int result = BackupEngineInterop.RestoreArchiveToVhdxAsDisk(sourceDiskPath, outputVhdxPath, progressCallback);
-					if (result != 0)
+					try
 					{
-						var errorBuffer = new StringBuilder(4096);
-						BackupEngineInterop.GetLastErrorMessage(errorBuffer, errorBuffer.Capacity);
-						throw new InvalidOperationException($"Virtual disk creation failed for {sourceDiskPath}: {errorBuffer}");
-					}
+						TryArchiveExistingVirtualDisk(outputVhdxPath, message => progressCallback(0, message), out archivedExistingVhdxPath);
 
-					createdVirtualDisks.Add(outputVhdxPath);
+						int result = BackupEngineInterop.RestoreArchiveToVhdxAsDisk(sourceDiskPath, outputVhdxPath, progressCallback);
+						if (result != 0)
+						{
+							var errorBuffer = new StringBuilder(4096);
+							BackupEngineInterop.GetLastErrorMessage(errorBuffer, errorBuffer.Capacity);
+							throw new InvalidOperationException($"Virtual disk creation failed for {sourceDiskPath}: {errorBuffer}");
+						}
+
+						createdVirtualDisks.Add(outputVhdxPath);
+					}
+					catch (Exception)
+					{
+						RestoreArchivedVirtualDiskOnFailure(outputVhdxPath, archivedExistingVhdxPath, message => progressCallback(0, message));
+						throw;
+					}
 				}
 			}
 			else
@@ -107,15 +119,26 @@ namespace SecureServerBackupCommon
 					}
 
 					progressCallback(70, "Creating virtual disk from archive...");
-					result = BackupEngineInterop.RestoreArchiveToVhdxAsVolume(temporaryArchivePath, virtualDiskPath, progressCallback);
-					if (result != 0)
-					{
-						var errorBuffer = new StringBuilder(4096);
-						BackupEngineInterop.GetLastErrorMessage(errorBuffer, errorBuffer.Capacity);
-						throw new InvalidOperationException($"Virtual disk creation failed: {errorBuffer}");
-					}
+					string? archivedExistingVhdxPath = null;
 
-					createdVirtualDisks.Add(virtualDiskPath);
+					try
+					{
+						TryArchiveExistingVirtualDisk(virtualDiskPath, message => progressCallback(0, message), out archivedExistingVhdxPath);
+						result = BackupEngineInterop.RestoreArchiveToVhdxAsVolume(temporaryArchivePath, virtualDiskPath, progressCallback);
+						if (result != 0)
+						{
+							var errorBuffer = new StringBuilder(4096);
+							BackupEngineInterop.GetLastErrorMessage(errorBuffer, errorBuffer.Capacity);
+							throw new InvalidOperationException($"Virtual disk creation failed: {errorBuffer}");
+						}
+
+						createdVirtualDisks.Add(virtualDiskPath);
+					}
+					catch (Exception)
+					{
+						RestoreArchivedVirtualDiskOnFailure(virtualDiskPath, archivedExistingVhdxPath, message => progressCallback(0, message));
+						throw;
+					}
 				}
 				finally
 				{
@@ -216,6 +239,60 @@ namespace SecureServerBackupCommon
 			string extension = Path.GetExtension(defaultVirtualDiskPath);
 
 			return Path.Combine(directory, $"{fileNameWithoutExtension}_PHYSICALDRIVE{diskNumber}{extension}");
+		}
+
+		internal static bool TryArchiveExistingVirtualDisk(string virtualDiskPath, Action<string>? logger, out string? archivedVirtualDiskPath)
+		{
+			archivedVirtualDiskPath = null;
+			if (!File.Exists(virtualDiskPath))
+			{
+				return false;
+			}
+
+			DateTime lastWriteLocalTime = File.GetLastWriteTime(virtualDiskPath);
+			archivedVirtualDiskPath = BuildArchivedVirtualDiskPath(virtualDiskPath, lastWriteLocalTime);
+			File.Move(virtualDiskPath, archivedVirtualDiskPath);
+			logger?.Invoke($"[CLONE] Existing clone renamed to {Path.GetFileName(archivedVirtualDiskPath)} before creating the new clone.");
+			return true;
+		}
+
+		internal static string BuildArchivedVirtualDiskPath(string virtualDiskPath, DateTime lastWriteLocalTime, Func<string, bool>? fileExists = null)
+		{
+			ArgumentException.ThrowIfNullOrWhiteSpace(virtualDiskPath);
+
+			fileExists ??= File.Exists;
+			string directory = Path.GetDirectoryName(virtualDiskPath)
+				?? throw new InvalidOperationException("Clone destination path is invalid.");
+			string fileNameWithoutExtension = Path.GetFileNameWithoutExtension(virtualDiskPath);
+			string extension = Path.GetExtension(virtualDiskPath);
+			string timestamp = lastWriteLocalTime.ToString("MMM-dd-yyyy_hh:mm_tt", CultureInfo.InvariantCulture)
+				.Replace(':', '-');
+			string archivedPath = Path.Combine(directory, $"{fileNameWithoutExtension}_{timestamp}{extension}");
+
+			int suffix = 1;
+			while (fileExists(archivedPath))
+			{
+				archivedPath = Path.Combine(directory, $"{fileNameWithoutExtension}_{timestamp}_{suffix}{extension}");
+				suffix++;
+			}
+
+			return archivedPath;
+		}
+
+		internal static void RestoreArchivedVirtualDiskOnFailure(string virtualDiskPath, string? archivedVirtualDiskPath, Action<string>? logger)
+		{
+			if (string.IsNullOrWhiteSpace(archivedVirtualDiskPath) || !File.Exists(archivedVirtualDiskPath))
+			{
+				return;
+			}
+
+			if (File.Exists(virtualDiskPath))
+			{
+				File.Delete(virtualDiskPath);
+			}
+
+			File.Move(archivedVirtualDiskPath, virtualDiskPath);
+			logger?.Invoke($"[WARNING] Clone failed; restored previous clone file '{Path.GetFileName(virtualDiskPath)}'.");
 		}
 
 		/// <summary>

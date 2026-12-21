@@ -28,15 +28,12 @@ namespace SecureServerBackup.Helpers
 		{
 			ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
 
-			// First, check if this is a selected-files backup by filename pattern (fast path)
-			string fileName = System.IO.Path.GetFileName(backupPath);
-			bool isSelectedFilesBackup = fileName.Contains("_SelectedFiles_", StringComparison.OrdinalIgnoreCase);
-
 			// Get archive images - required for all restore points (calls GetImageInfoWithRestoreMetadata)
 			IReadOnlyList<RestorePointArchiveImage> archiveImages = GetRestorePointArchiveImages(backupPath);
 			DateTime timestamp = GetRestorePointTimestamp(backupPath, archiveImages);
 
-			// If filename indicates selected files, don't enumerate items
+			// Detect selected-files backups by filename marker or archive content.
+			bool isSelectedFilesBackup = IsSelectedFilesBackupArchive(backupPath);
 			if (isSelectedFilesBackup)
 			{
 				return CreateRestorePointsForBackupFile(
@@ -45,14 +42,12 @@ namespace SecureServerBackup.Helpers
 					timestamp,
 					startingPointNumber: 1,
 					archiveImages,
-					forceSingleRestorePoint: true);
+					forceSingleRestorePoint: false);
 			}
 
-			// For non-selected-files backups, we can usually determine type from filename pattern
-			// without full enumeration; only enumerate if ambiguous
+			// For non-selected-files backups, determine type from filename pattern.
 			string backupType = DetermineBackupTypeForPath(backupPath);
 
-			// Return restore points based on filename type detection (no full item enumeration)
 			return CreateRestorePointsForBackupFile(
 				backupPath,
 				backupType,
@@ -314,9 +309,11 @@ namespace SecureServerBackup.Helpers
 			var restorePointsForBackup = new List<RestorePoint>();
 			IReadOnlyList<RestorePointArchiveImage> orderedArchiveImages = OrderRestorePointArchiveImages(archiveImages);
 
+			bool isSelectedFilesBackupType = string.Equals(backupType, "Selected Files", StringComparison.OrdinalIgnoreCase);
+
 			if (forceSingleRestorePoint ||
 				orderedArchiveImages.Count == 0 ||
-				ShouldCollapseArchiveImagesToSingleRestorePoint(orderedArchiveImages))
+				(!isSelectedFilesBackupType && ShouldCollapseArchiveImagesToSingleRestorePoint(orderedArchiveImages)))
 			{
 				restorePointsForBackup.Add(new RestorePoint
 				{
