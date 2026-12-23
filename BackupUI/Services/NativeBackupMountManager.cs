@@ -36,6 +36,7 @@ namespace SecureServerBackup.Services
             public bool IsBootVolume { get; set; }
             public bool IsSystemVolume { get; set; }
             public int VolumeIndex { get; set; }
+            public string BackupKind { get; set; } = string.Empty;
         }
 
         public sealed class SsbImageInfoResult
@@ -966,6 +967,7 @@ namespace SecureServerBackup.Services
             metadata.IsSystemVolume = string.Equals(Read("IS_SYSTEM_VOLUME"), "true", StringComparison.OrdinalIgnoreCase);
             _ = int.TryParse(Read("VOLUME_INDEX"), out var volumeIndex);
             metadata.VolumeIndex = volumeIndex;
+            metadata.BackupKind = Read("BACKUP_KIND");
             return metadata;
         }
 

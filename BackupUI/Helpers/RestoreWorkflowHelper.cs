@@ -13,6 +13,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Shapes;
 
+using static SecureServerBackup.Services.NativeBackupMountManager;
+
 namespace SecureServerBackup.Helpers
 {
 	internal static class RestoreWorkflowHelper
@@ -32,8 +34,8 @@ namespace SecureServerBackup.Helpers
 			IReadOnlyList<RestorePointArchiveImage> archiveImages = GetRestorePointArchiveImages(backupPath);
 			DateTime timestamp = GetRestorePointTimestamp(backupPath, archiveImages);
 
-			// Detect selected-files backups by filename marker or archive content.
-			bool isSelectedFilesBackup = IsSelectedFilesBackupArchive(backupPath);
+			// Detect selected-files backups by filename marker or lightweight image metadata.
+			bool isSelectedFilesBackup = IsSelectedFilesBackupArchive(backupPath, archiveImages);
 			if (isSelectedFilesBackup)
 			{
 				return CreateRestorePointsForBackupFile(
@@ -48,13 +50,7 @@ namespace SecureServerBackup.Helpers
 			// For non-selected-files backups, determine type from filename pattern.
 			string backupType = DetermineBackupTypeForPath(backupPath);
 
-			return CreateRestorePointsForBackupFile(
-				backupPath,
-				backupType,
-				timestamp,
-				startingPointNumber: 1,
-				archiveImages,
-				forceSingleRestorePoint: false);
+			return CreateRestorePointsForBackupFile(backupPath, backupType, timestamp, startingPointNumber: 1, archiveImages, forceSingleRestorePoint: false);
 		}
 
 		internal static string DetermineBackupTypeForArchive(string backupPath, IReadOnlyList<string> backupItems)
@@ -63,8 +59,7 @@ namespace SecureServerBackup.Helpers
 			ArgumentNullException.ThrowIfNull(backupItems);
 
 			return ShouldTreatBackupAsSingleFileRestorePoint(backupPath, backupItems)
-				? "Selected Files"
-				: DetermineBackupTypeForPath(backupPath);
+				? "Selected Files" : DetermineBackupTypeForPath(backupPath);
 		}
 
 		public static IReadOnlyList<string> GetBackupItemsForRestorePoint(RestorePoint restorePoint)
@@ -76,20 +71,19 @@ namespace SecureServerBackup.Helpers
 		}
 
 		public static async Task<IReadOnlyList<string>> GetBackupItemsForRestorePointWithProgress(
-			RestorePoint restorePoint,
-			CancellationToken cancellationToken = default)
+			RestorePoint restorePoint, CancellationToken cancellationToken = default)
 		{
 			ArgumentNullException.ThrowIfNull(restorePoint);
 
 			// Load with progress callback - reports items after each buffer parse
-			var items = await ListArchiveContentsAsync(restorePoint.FilePath, Math.Max(restorePoint.ImageIndex, 1), cancellationToken);
+			List<BackupFileEntry> items = await ListArchiveContentsAsync(restorePoint.FilePath, Math.Max(restorePoint.ImageIndex, 1), cancellationToken);
 			List<string> itemPaths = [.. items.Select(entry => entry.RelativePath ?? string.Empty)];
 
 			return itemPaths;
 		}
 		public static async Task<List<BackupFileEntry>> ListArchiveContentsAsync(string archivePath, int snapshotIndex = 1, CancellationToken cancellationToken = default)
 		{
-			var entries = new List<BackupFileEntry>();
+			List<BackupFileEntry> entries = [];
 
 			BackupEngineInterop.FileEntryCallback callback = (path, size, attrs, isDir) =>
 			{
@@ -116,25 +110,25 @@ namespace SecureServerBackup.Helpers
 			return entries;
 		}
 
-		private static IReadOnlyList<string> LoadBackupItems(string backupPath, int imageIndex, Action<IReadOnlyList<string>>? onBatchLoaded = null)
+		private static System.Collections.ObjectModel.ReadOnlyCollection<string> LoadBackupItems(string backupPath, int imageIndex, Action<IReadOnlyList<string>>? onBatchLoaded = null)
 		{
 			try
 			{
 				System.Diagnostics.Debug.WriteLine($"LoadBackupItems: Starting for {backupPath}, imageIndex={imageIndex}");
-				using var preparedBackup = EncryptedBackupFileService.PrepareForRead(null, backupPath, System.IO.Path.GetFileNameWithoutExtension(backupPath));
+				using PreparedBackupFile preparedBackup = EncryptedBackupFileService.PrepareForRead(null, backupPath, System.IO.Path.GetFileNameWithoutExtension(backupPath));
 				int bufferSize = 32768;
-				var allItems = new List<string>();
+				List<string> allItems = [];
 
 				for (int attempt = 0; attempt < 8; attempt++)
 				{
 					System.Diagnostics.Debug.WriteLine($"LoadBackupItems: Attempt {attempt} with bufferSize={bufferSize}");
-					var buffer = new StringBuilder(bufferSize);
+					StringBuilder buffer = new(bufferSize);
 					int result = BackupEngineInterop.ListBackupContents(preparedBackup.WorkingPath, imageIndex, buffer, buffer.Capacity);
 
 					if (result == 0)
 					{
 						// Successfully read all items in this buffer - parse and report them
-						var batchItems = ParseListedBackupItems(buffer.ToString());
+						IReadOnlyList<string> batchItems = ParseListedBackupItems(buffer.ToString());
 						System.Diagnostics.Debug.WriteLine($"LoadBackupItems: Attempt {attempt} succeeded, parsed {batchItems.Count} items from buffer");
 						allItems.AddRange(batchItems);
 
@@ -152,7 +146,7 @@ namespace SecureServerBackup.Helpers
 					if (result == -3)
 					{
 						// Buffer overflow - parse current buffer, report to UI, then grow buffer and retry
-						var batchItems = ParseListedBackupItems(buffer.ToString());
+						IReadOnlyList<string> batchItems = ParseListedBackupItems(buffer.ToString());
 						System.Diagnostics.Debug.WriteLine($"LoadBackupItems: Attempt {attempt} buffer overflow, parsed {batchItems.Count} items before overflow");
 						allItems.AddRange(batchItems);
 
@@ -189,10 +183,10 @@ namespace SecureServerBackup.Helpers
 			catch (Exception ex)
 			{
 				System.Diagnostics.Debug.WriteLine($"LoadBackupItems error: {ex.Message}");
-				return [];
+				return new System.Collections.ObjectModel.ReadOnlyCollection<string>([]);
 			}
 
-			return [];
+			return new System.Collections.ObjectModel.ReadOnlyCollection<string>([]);
 		}
 
 		/// <summary>
@@ -225,13 +219,13 @@ namespace SecureServerBackup.Helpers
 
 			try
 			{
-				var imagesWithMetadata = NativeBackupMountManager.GetImageInfoWithRestoreMetadata(restorePoint.FilePath);
-				if (!imagesWithMetadata.Success || imagesWithMetadata.Images.Count == 0)
+				(bool Success, List<SsbImageInfoResult> Images, string Error) = NativeBackupMountManager.GetImageInfoWithRestoreMetadata(restorePoint.FilePath);
+				if (!Success || Images.Count == 0)
 				{
 					return [];
 				}
 
-				return [.. imagesWithMetadata.Images
+				return [.. Images
 					.Where(image => image.ImageIndex > 0)
 					.Select((image, idx) => new VolumeInfo
 					{
@@ -271,8 +265,26 @@ namespace SecureServerBackup.Helpers
 
 		internal static bool IsSelectedFilesBackupArchive(string backupPath)
 		{
-			IReadOnlyList<string> backupItems = GetBackupItemsForArchive(backupPath);
-			return ShouldTreatBackupAsSingleFileRestorePoint(backupPath, backupItems);
+			ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
+			return IsSelectedFilesBackupArchive(backupPath, GetRestorePointArchiveImages(backupPath));
+		}
+
+		internal static bool IsSelectedFilesBackupArchive(string backupPath, IReadOnlyList<RestorePointArchiveImage> archiveImages)
+		{
+			ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
+			ArgumentNullException.ThrowIfNull(archiveImages);
+
+			if (!string.Equals(System.IO.Path.GetExtension(backupPath), ".ssb", StringComparison.OrdinalIgnoreCase))
+			{
+				return false;
+			}
+
+			if (System.IO.Path.GetFileName(backupPath).Contains("_SelectedFiles_", StringComparison.OrdinalIgnoreCase))
+			{
+				return true;
+			}
+
+			return archiveImages.Any(image => string.Equals(image.BackupKind, "FILE_FOLDER_IMAGE", StringComparison.OrdinalIgnoreCase));
 		}
 
 		internal static bool ShouldTreatBackupAsSingleFileRestorePoint(string backupPath, IReadOnlyList<string> backupItems)
@@ -296,17 +308,13 @@ namespace SecureServerBackup.Helpers
 		}
 
 		internal static IReadOnlyList<RestorePoint> CreateRestorePointsForBackupFile(
-			string backupPath,
-			string backupType,
-			DateTime timestamp,
-			int startingPointNumber,
-			IReadOnlyList<RestorePointArchiveImage>? archiveImages = null,
-			bool forceSingleRestorePoint = false)
+			string backupPath, string backupType, DateTime timestamp, int startingPointNumber,
+			IReadOnlyList<RestorePointArchiveImage>? archiveImages = null, bool forceSingleRestorePoint = false)
 		{
 			ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
 			ArgumentException.ThrowIfNullOrWhiteSpace(backupType);
 
-			var restorePointsForBackup = new List<RestorePoint>();
+			List<RestorePoint> restorePointsForBackup = [];
 			IReadOnlyList<RestorePointArchiveImage> orderedArchiveImages = OrderRestorePointArchiveImages(archiveImages);
 
 			bool isSelectedFilesBackupType = string.Equals(backupType, "Selected Files", StringComparison.OrdinalIgnoreCase);
@@ -418,11 +426,8 @@ namespace SecureServerBackup.Helpers
 			return RestoreTargetKind.FileOrFolder;
 		}
 
-		internal static bool ShouldKeepRestoreCompletionWindowOpen(
-			RestoreTargetKind restoreTargetKind,
-			bool requireAlternateDestination,
-			VolumeInfo? selectedRestoreVolume,
-			IReadOnlyList<VolumeInfo>? selectedRestoreDiskGroup)
+		internal static bool ShouldKeepRestoreCompletionWindowOpen(RestoreTargetKind restoreTargetKind,
+			bool requireAlternateDestination, VolumeInfo? selectedRestoreVolume, IReadOnlyList<VolumeInfo>? selectedRestoreDiskGroup)
 		{
 			if (restoreTargetKind == RestoreTargetKind.FileOrFolder)
 			{
@@ -461,16 +466,6 @@ namespace SecureServerBackup.Helpers
 			}
 
 			return "Unknown";
-		}
-
-		private static IReadOnlyList<string> GetBackupItemsForArchive(string backupPath)
-		{
-			if (string.IsNullOrWhiteSpace(backupPath))
-			{
-				return [];
-			}
-
-			return BackupItemCache.GetOrAdd($"{backupPath}|1", _ => LoadBackupItems(backupPath, 1));
 		}
 
 		private static IReadOnlyList<RestorePointArchiveImage> GetRestorePointArchiveImages(string backupPath)
@@ -516,6 +511,7 @@ namespace SecureServerBackup.Helpers
 						PartitionOffsetBytes = image.RestoreMetadata?.PartitionOffsetBytes ?? 0,
 						VolumeIndex = image.RestoreMetadata?.VolumeIndex ?? 0,
 						BackupStartTime = image.RestoreMetadata?.BackupStartTime,
+						BackupKind = image.RestoreMetadata?.BackupKind ?? string.Empty,
 						CollapseToSingleRestorePoint = image.RestoreMetadata is not null
 					})]);
 				}
@@ -625,9 +621,7 @@ namespace SecureServerBackup.Helpers
 
 		private static DateTime GetEntryTimestamp(string path)
 		{
-			return File.Exists(path)
-				? File.GetCreationTime(path)
-				: Directory.GetCreationTime(path);
+			return File.Exists(path) ? File.GetCreationTime(path) : Directory.GetCreationTime(path);
 		}
 
 		private static bool ShouldCollapseArchiveImagesToSingleRestorePoint(IReadOnlyList<RestorePointArchiveImage> archiveImages)

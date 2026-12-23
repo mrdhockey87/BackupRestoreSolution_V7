@@ -359,6 +359,25 @@ public sealed class BackupWindowNewTreeTests : IDisposable
     }
 
     [Fact]
+    public void IsSelectedFilesBackupArchive_WhenCanonicalArchiveHasFileFolderMetadata_ReturnsTrue()
+    {
+        IReadOnlyList<RestorePointArchiveImage> archiveImages =
+        [
+            new RestorePointArchiveImage
+            {
+                ImageIndex = 1,
+                BackupKind = "FILE_FOLDER_IMAGE"
+            }
+        ];
+
+        bool result = RestoreWorkflowHelper.IsSelectedFilesBackupArchive(
+            @"C:\Backups\JobName.ssb",
+            archiveImages);
+
+        Assert.True(result);
+    }
+
+    [Fact]
     public void ShouldTreatBackupAsSingleFileRestorePoint_WhenPlainArchiveContainsFileItems_ReturnsTrue()
     {
         bool result = RestoreWindowNew.ShouldTreatBackupAsSingleFileRestorePoint(

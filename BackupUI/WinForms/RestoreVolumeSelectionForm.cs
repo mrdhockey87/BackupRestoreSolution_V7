@@ -12,8 +12,7 @@ namespace SecureServerBackup.WinForms
 		private readonly bool isDiskOrHyperVBackup;
 		private readonly List<VolumeInfo> allVolumes;
 
-		public RestoreVolumeSelectionForm()
-			: this(Array.Empty<VolumeInfo>(), false)
+		public RestoreVolumeSelectionForm() : this([], false)
 		{
 		}
 
@@ -22,7 +21,7 @@ namespace SecureServerBackup.WinForms
 			ArgumentNullException.ThrowIfNull(volumes);
 
 			this.isDiskOrHyperVBackup = isDiskOrHyperVBackup;
-			allVolumes = volumes.ToList();
+			allVolumes = [.. volumes];
 
 			InitializeComponent();
 			subtitleLabel.Text = string.IsNullOrWhiteSpace(subtitleOverride)
@@ -63,10 +62,9 @@ namespace SecureServerBackup.WinForms
 				return;
 			}
 
-			SelectedDiskGroup = allVolumes
+			SelectedDiskGroup = [.. allVolumes
 				.OrderBy(v => v.PartitionOffsetBytes)
-				.ThenBy(v => v.PartitionNumber)
-				.ToList();
+				.ThenBy(v => v.PartitionNumber)];
 			SelectedVolume = null;
 			Confirmed = true;
 			DialogResult = DialogResult.OK;

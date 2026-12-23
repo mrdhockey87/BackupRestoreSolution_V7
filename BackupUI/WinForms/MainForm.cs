@@ -193,11 +193,13 @@ namespace SecureServerBackup.WinForms
 				backupTabView?.Dispose();
 				backupTabPage.Controls.Clear();
 
-				BackupTabForm childForm = new();
+				BackupTabForm childForm = new()
+				{
+					TopLevel = false,
+					FormBorderStyle = FormBorderStyle.None,
+					Dock = DockStyle.Fill
+				};
 				childForm.ConfigureForEmbeddedHost(this);
-				childForm.TopLevel = false;
-				childForm.FormBorderStyle = FormBorderStyle.None;
-				childForm.Dock = DockStyle.Fill;
 				childForm.JobsChanged += (_, _) =>
 				{
 					LoadVerifyBackups();
@@ -234,11 +236,13 @@ namespace SecureServerBackup.WinForms
 				mountBackupTabView?.Dispose();
 				mountBackupsTabPage.Controls.Clear();
 
-				MountBackupTabForm childForm = new();
+				MountBackupTabForm childForm = new()
+				{
+					TopLevel = false,
+					FormBorderStyle = FormBorderStyle.None,
+					Dock = DockStyle.Fill
+				};
 				childForm.ConfigureForEmbeddedHost();
-				childForm.TopLevel = false;
-				childForm.FormBorderStyle = FormBorderStyle.None;
-				childForm.Dock = DockStyle.Fill;
 
 				mountBackupTabView = childForm;
 				mountBackupsTabPage.Controls.Add(childForm);
@@ -266,10 +270,12 @@ namespace SecureServerBackup.WinForms
 				activityManagementView?.Dispose();
 				activityTabPanel.Controls.Clear();
 
-				ActivityManagementForm childForm = new();
-				childForm.TopLevel = false;
-				childForm.FormBorderStyle = FormBorderStyle.None;
-				childForm.Dock = DockStyle.Fill;
+				ActivityManagementForm childForm = new()
+				{
+					TopLevel = false,
+					FormBorderStyle = FormBorderStyle.None,
+					Dock = DockStyle.Fill
+				};
 
 				activityManagementView = childForm;
 				activityTabPanel.Controls.Add(childForm);
@@ -433,7 +439,7 @@ namespace SecureServerBackup.WinForms
 			dataGridView.Columns.Add("Path", "Path");
 			dataGridView.Columns["Path"].Width = 200;
 
-			var actionColumn = new DataGridViewButtonColumn
+			DataGridViewButtonColumn actionColumn = new()
 			{
 				Name = "Action",
 				HeaderText = "Action",
@@ -447,7 +453,7 @@ namespace SecureServerBackup.WinForms
 
 		private static Button CreateActionButton(string text, EventHandler onClick)
 		{
-			var button = new Button
+			Button button = new()
 			{
 				Text = text,
 				AutoSize = true,
@@ -483,7 +489,7 @@ namespace SecureServerBackup.WinForms
 		{
 			ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
 
-			var fileInfo = new FileInfo(backupPath);
+			FileInfo fileInfo = new(backupPath);
 			string backupName = Path.GetFileNameWithoutExtension(backupPath);
 
 			return new AvailableBackupInfo
@@ -496,9 +502,9 @@ namespace SecureServerBackup.WinForms
 			};
 		}
 
-		private System.Collections.Generic.List<AvailableBackupInfo> GetAvailableBackups()
+		private List<AvailableBackupInfo> GetAvailableBackups()
 		{
-			var backups = new System.Collections.Generic.List<AvailableBackupInfo>();
+			var backups = new List<AvailableBackupInfo>();
 
 			foreach (BackupJob job in jobManager.GetAllJobs())
 			{
@@ -511,8 +517,7 @@ namespace SecureServerBackup.WinForms
 				string[] backupEntries = [];
 				try
 				{
-					backupEntries = Directory.EnumerateFileSystemEntries(job.DestinationPath, "*.ssb", SearchOption.AllDirectories)
-						.ToArray();  // Eagerly evaluate to catch enumeration errors early
+					backupEntries = [.. Directory.EnumerateFileSystemEntries(job.DestinationPath, "*.ssb", SearchOption.AllDirectories)];  // Eagerly evaluate to catch enumeration errors early
 				}
 				catch (UnauthorizedAccessException)
 				{
@@ -550,11 +555,9 @@ namespace SecureServerBackup.WinForms
 		}
 
 		private static void PopulateBackupListView(
-			DataGridView dataGridView,
-			System.Collections.Generic.IEnumerable<AvailableBackupInfo> backups,
-			Func<AvailableBackupInfo, string>? statusSelector = null,
-			Func<AvailableBackupInfo, string>? detailsSelector = null,
-			string? actionLabel = null)
+			DataGridView dataGridView, IEnumerable<AvailableBackupInfo> backups,
+			Func<AvailableBackupInfo, string>? statusSelector = null, Func<AvailableBackupInfo,
+			string>? detailsSelector = null, string? actionLabel = null)
 		{
 			ArgumentNullException.ThrowIfNull(dataGridView);
 			ArgumentNullException.ThrowIfNull(backups);
@@ -650,7 +653,7 @@ namespace SecureServerBackup.WinForms
 		{
 			try
 			{
-				System.Collections.Generic.List<AvailableBackupInfo> backups = GetAvailableBackups();
+				List<AvailableBackupInfo> backups = GetAvailableBackups();
 				PopulateBackupListView(verifyBackupsDataGridiew, backups, actionLabel: "Verify");
 				verifyStatusLabel.Text = backups.Count == 0
 					? "No backups were found. Create a backup first, then return here to verify it."
@@ -665,7 +668,7 @@ namespace SecureServerBackup.WinForms
 
 		private void BrowseVerifyBackup()
 		{
-			using var openFileDialog = new OpenFileDialog
+			using OpenFileDialog openFileDialog = new()
 			{
 				Title = "Select Backup File to Verify",
 				Filter = "Secure Server Backup Files (*.ssb)|*.ssb|All Files (*.*)|*.*",
@@ -710,8 +713,8 @@ namespace SecureServerBackup.WinForms
 			bool isSelected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
 			Rectangle bounds = e.Bounds;
 
-			using var backBrush = new SolidBrush(isSelected ? WinFormsThemeManager.MediumTurquoise : WinFormsThemeManager.VeryLightTurquoise);
-			using var borderPen = new Pen(WinFormsThemeManager.BorderColor);
+			using SolidBrush backBrush = new(isSelected ? WinFormsThemeManager.MediumTurquoise : WinFormsThemeManager.VeryLightTurquoise);
+			using Pen borderPen = new(WinFormsThemeManager.BorderColor);
 			Font tabFont = isSelected ? new Font(Font, System.Drawing.FontStyle.Bold) : Font;
 
 			e.Graphics.FillRectangle(backBrush, bounds);
@@ -757,7 +760,7 @@ namespace SecureServerBackup.WinForms
 		{
 			try
 			{
-				System.Collections.Generic.List<AvailableBackupInfo> backups = GetAvailableBackups();
+				List<AvailableBackupInfo> backups = GetAvailableBackups();
 				PopulateBackupListView(restoreBackupsDataGridView, backups, actionLabel: "Restore");
 
 				emptyRestoreBackupsLabel.Visible = backups.Count == 0;
@@ -775,7 +778,7 @@ namespace SecureServerBackup.WinForms
 
 		private void BrowseRestoreBackup()
 		{
-			using var openFileDialog = new OpenFileDialog
+			using OpenFileDialog openFileDialog = new()
 			{
 				Title = "Select Backup File to Restore",
 				Filter = "Secure Server Backup Files (*.ssb)|*.ssb|All Files (*.*)|*.*",
@@ -867,13 +870,13 @@ namespace SecureServerBackup.WinForms
 						? restoreSelection.SelectedItems
 						: RestoreWorkflowHelper.GetBackupItemsForRestorePoint(restoreSelection.RestorePoint)) == RestoreTargetKind.FileOrFolder)
 				{
-					using var restoreForm = new RestoreFileSelectionForm(restoreSelection);
+					using RestoreFileSelectionForm restoreForm = new(restoreSelection);
 					Util.Util.CenterForm(restoreForm, this);
 					restoreForm.ShowDialog(this);
 					return;
 				}
 
-				using var restoreImageForm = new RestoreImageSelectionForm(restoreSelection);
+				using RestoreImageSelectionForm restoreImageForm = new(restoreSelection);
 				Util.Util.CenterForm(restoreImageForm, this);
 				restoreImageForm.ShowDialog(this);
 			}
@@ -887,7 +890,7 @@ namespace SecureServerBackup.WinForms
 		{
 			while (true)
 			{
-				using var restorePointForm = new RestorePointSelectionForm(backup);
+				using RestorePointSelectionForm restorePointForm = new(backup);
 				Util.Util.CenterForm(restorePointForm, this);
 				if (restorePointForm.ShowDialog(this) != DialogResult.OK || restorePointForm.SelectedRestorePoint == null)
 				{
@@ -926,13 +929,12 @@ namespace SecureServerBackup.WinForms
 				else
 				{
 					// ── Volume / disk backup ──────────────────────────────────────────────
-					System.Collections.Generic.IReadOnlyList<VolumeInfo> volumes = await Task.Run(() =>
+					IReadOnlyList<VolumeInfo> volumes = await Task.Run(() =>
 						RestoreWorkflowHelper.GetBackupVolumesForRestorePoint(selectedRestorePoint));
 
 					if (volumes.Count > 0)
 					{
-						CustomDialogResult volumeAllDecision = CustomDialogService.Show(this,
-							volumes.Count == 1
+						CustomDialogResult volumeAllDecision = CustomDialogService.Show(this, volumes.Count == 1
 								? "Do you want to restore the entire volume or select specific files and folders?"
 								: "Do you want to restore all volumes or select specific files and folders?",
 							"Restore Scope",
@@ -948,7 +950,7 @@ namespace SecureServerBackup.WinForms
 						{
 							if (volumes.Count > 1)
 							{
-								using var volumeForm = new RestoreVolumeSelectionForm(volumes, true, "Select the volume or full set of volumes to restore from this restore point.");
+								using RestoreVolumeSelectionForm volumeForm = new(volumes, true, "Select the volume or full set of volumes to restore from this restore point.");
 								Util.Util.CenterForm(volumeForm, this);
 								if (volumeForm.ShowDialog(this) != DialogResult.OK || !volumeForm.Confirmed)
 								{
@@ -988,9 +990,9 @@ namespace SecureServerBackup.WinForms
 				}
 
 				// Handle selected files/folders or volume files - only load if user chose "No" above
-				using var cts = new CancellationTokenSource();
-				System.Collections.Generic.IReadOnlyList<BackupFileEntry> items = await Task.Run(() =>
-					RestoreWorkflowHelper.ListArchiveContentsAsync(selectedRestorePoint.FilePath, selectedRestorePoint.ImageIndex, cts.Token));// GetBackupItemsForRestorePoint(selectedRestorePoint));
+				using CancellationTokenSource cts = new();
+				List<BackupFileEntry> items = await Task.Run(() =>
+					RestoreWorkflowHelper.ListArchiveContentsAsync(selectedRestorePoint.FilePath, selectedRestorePoint.ImageIndex, cts.Token));
 				if (items.Count == 0)
 				{
 					CustomDialogService.ShowWarning(this, "No selectable files or folders were found for the selected restore point.", "Restore Items Unavailable");
@@ -1022,113 +1024,6 @@ namespace SecureServerBackup.WinForms
 				};
 			}
 		}
-		/*
-		private async Task<RestoreSelectionContext?> PromptForRestoreSelection(AvailableBackupInfo backup, bool requireAlternateDestination)
-		{
-			while (true)
-			{
-				using var restorePointForm = new RestorePointSelectionForm(backup);
-				Util.Util.CenterForm(restorePointForm, this);
-				if (restorePointForm.ShowDialog(this) != DialogResult.OK || restorePointForm.SelectedRestorePoint == null)
-				{
-					return null;
-				}
-
-				System.Collections.Generic.IReadOnlyList<RestorePoint> restorePoints = RestoreWorkflowHelper.GetRestorePointsForBackup(backup.BackupPath);
-				RestorePoint selectedRestorePoint = restorePointForm.SelectedRestorePoint;
-				bool isGroupedRestore = restorePoints.Count == 1;
-				if (!isGroupedRestore)
-				{
-					return new RestoreSelectionContext
-					{
-						Backup = backup,
-						RestorePoint = selectedRestorePoint,
-						RequireAlternateDestination = requireAlternateDestination,
-						ScopeKind = RestoreScopeKind.All
-					};
-				}
-
-			CustomDialogResult restoreAllDecision = CustomDialogService.Show(this,
-				"Do you want to restore all files or volumes from the selected restore point?\n\nChoose Yes to restore everything, No to choose specific items, or Cancel to stop.",
-				"Restore Scope",
-				DialogButtons.YesNoCancel,
-				DialogIcon.Question);
-
-			if (restoreAllDecision == CustomDialogResult.Cancel)
-			{
-				return null;
-			}
-
-			if (restoreAllDecision == CustomDialogResult.Yes)
-			{
-				return new RestoreSelectionContext
-				{
-					Backup = backup,
-					RestorePoint = selectedRestorePoint,
-					RequireAlternateDestination = requireAlternateDestination,
-					ScopeKind = RestoreScopeKind.All
-				};
-			}
-
-			System.Collections.Generic.IReadOnlyList<VolumeInfo> volumes = RestoreWorkflowHelper.GetBackupVolumesForRestorePoint(selectedRestorePoint);
-			if (volumes.Count > 1)
-			{
-				using var volumeForm = new RestoreVolumeSelectionForm(volumes, true, "Select the volume or full set of volumes to restore from this restore point.");
-				Util.Util.CenterForm(volumeForm, this);
-				if (volumeForm.ShowDialog(this) != DialogResult.OK || !volumeForm.Confirmed)
-				{
-					return null;
-				}
-
-				System.Collections.Generic.IReadOnlyList<VolumeInfo> selectedVolumes = volumeForm.SelectedDiskGroup ??
-					(volumeForm.SelectedVolume != null ? new[] { volumeForm.SelectedVolume } : Array.Empty<VolumeInfo>());
-				if (selectedVolumes.Count == 0)
-				{
-					return null;
-				}
-
-				return new RestoreSelectionContext
-				{
-					Backup = backup,
-					RestorePoint = selectedRestorePoint,
-					RequireAlternateDestination = requireAlternateDestination,
-					ScopeKind = RestoreScopeKind.SelectedVolumes,
-					SelectedVolumes = selectedVolumes
-				};
-			}
-			using var cts = new CancellationTokenSource();
-			List<BackupFileEntry> items = await RestoreWorkflowHelper.ListArchiveContentsAsync(selectedRestorePoint.FilePath, selectedRestorePoint.ImageIndex, cts.Token);
-			if (items.Count == 0)
-			{
-				CustomDialogService.ShowWarning(this, "No selectable files or folders were found for the selected restore point.", "Restore Items Unavailable");
-				return null;
-			}
-
-			using var itemForm = new RestoreItemSelectionForm(backup, selectedRestorePoint, items);
-			Util.Util.CenterForm(itemForm, this);
-			DialogResult itemFormResult = itemForm.ShowDialog(this);
-
-			if (itemFormResult == DialogResult.Retry)
-			{
-				// User clicked "Back" - loop back to restore point selection
-				continue;
-			}
-
-			if (itemFormResult != DialogResult.OK || itemForm.SelectedItems.Count == 0)
-			{
-				return null;
-			}
-
-			return new RestoreSelectionContext
-			{
-				Backup = backup,
-				RestorePoint = selectedRestorePoint,
-				RequireAlternateDestination = requireAlternateDestination,
-				ScopeKind = RestoreScopeKind.SelectedItems,
-				SelectedItems = itemForm.SelectedItems
-			};
-			}
-		}*/
 
 		private bool IsBootRelatedBackup(AvailableBackupInfo backup)
 		{

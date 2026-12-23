@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.14.21";
+        private static readonly string version_fallback_number = "7.4.14.22";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -67,7 +67,16 @@ namespace SecureServerBackup
 
 
 /*
+ * Note: after selecting the restore point, if then answer yes to restore the whole backup on a volume or disk
+ *       it comes up with another from that look like the restore point selection form but it is actually the 
+ *       RestoreVolumeSelectionForm. It is a very confusing and I don't think it is necessary to have two 
+ *       forms that look the same and I think they do the same thing. Also on the form there is a restore button
+ *       that if you click it seems to send the app into never-ending loop. mdail 12/23/2026
  * 
+ *  Version 7.4.14.23 Code cleanup and moderizations and replace var with the actual type in a lot of places. mdail 12/23/2026
+ *  Version 7.4.14.22 Optimized Selected Files and Folder restore-point discovery. Restore point lists now use
+ *                    WIM image metadata (BACKUP_KIND) instead of enumerating every backed-up file and folder;
+ *                    full content listing is deferred until the user opens the item-selection step. mdail 12/23/2026
  *  Version 7.4.14.21 Switched Selected Files and Folder history back to one JobName.ssb archive so each run
  *                    appends restore points/images in a single file (incremental-style). Selected-files detection
  *                    now uses archive content too, and selected-files restore points are no longer collapsed to one. mdail 12/21/2026

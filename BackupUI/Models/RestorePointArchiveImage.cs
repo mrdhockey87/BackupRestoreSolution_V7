@@ -15,6 +15,7 @@ namespace SecureServerBackup.Models
 		public string SourceVolumeMountPath { get; set; } = string.Empty;
 		public ulong PartitionOffsetBytes { get; set; }
 		public int VolumeIndex { get; set; }
+		public string BackupKind { get; set; } = string.Empty;
 		public bool CollapseToSingleRestorePoint { get; set; }
 	}
 }
