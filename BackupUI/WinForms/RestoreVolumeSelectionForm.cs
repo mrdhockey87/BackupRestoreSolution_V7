@@ -32,6 +32,10 @@ namespace SecureServerBackup.WinForms
 				? "This is a full-disk backup. You may restore a single volume or click Select Full Disk to reconstruct the entire disk in partition order."
 				: string.Empty;
 			selectFullDiskButton.Visible = isDiskOrHyperVBackup;
+			volumesListView.MultiSelect = allVolumes.Count > 1;
+			hintLabel.Text = allVolumes.Count > 1
+				? "Select one or more volumes, then click Restore."
+				: "Select a volume, then click Restore.";
 			PopulateVolumes();
 		}
 
@@ -50,6 +54,42 @@ namespace SecureServerBackup.WinForms
 
 			SelectedVolume = selectedVolume;
 			SelectedDiskGroup = null;
+			Confirmed = true;
+			DialogResult = DialogResult.OK;
+			Close();
+		}
+
+		private void CommitSelectedVolumes()
+		{
+			if (volumesListView.SelectedItems.Count == 0)
+			{
+				return;
+			}
+
+			List<VolumeInfo> selectedVolumes = [.. volumesListView.SelectedItems
+				.Cast<ListViewItem>()
+				.Select(item => item.Tag as VolumeInfo)
+				.Where(volume => volume != null)
+				.Cast<VolumeInfo>()
+				.OrderBy(volume => volume.PartitionOffsetBytes)
+				.ThenBy(volume => volume.PartitionNumber)];
+
+			if (selectedVolumes.Count == 0)
+			{
+				return;
+			}
+
+			if (selectedVolumes.Count == 1)
+			{
+				SelectedVolume = selectedVolumes[0];
+				SelectedDiskGroup = null;
+			}
+			else
+			{
+				SelectedVolume = null;
+				SelectedDiskGroup = selectedVolumes;
+			}
+
 			Confirmed = true;
 			DialogResult = DialogResult.OK;
 			Close();
@@ -150,7 +190,7 @@ namespace SecureServerBackup.WinForms
 
 		private void RestoreButton_Click(object? sender, EventArgs e)
 		{
-			CommitSingleVolume();
+			CommitSelectedVolumes();
 		}
 
 		private void SelectFullDiskButton_Click(object? sender, EventArgs e)

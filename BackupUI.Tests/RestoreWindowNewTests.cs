@@ -6,6 +6,7 @@ using SecureServerBackup.Enums;
 using SecureServerBackupCommon;
 using SecureServerBackup.Helpers;
 using SecureServerBackup.Models;
+using SecureServerBackup.Services;
 using SecureServerBackup.WinForms;
 using Xunit;
 
@@ -813,6 +814,45 @@ public sealed class BackupWindowNewTreeTests : IDisposable
                 Directory.Delete(dayFolder, recursive: true);
             }
         }
+    }
+
+    [Fact]
+    public void SelectImagesForRestorePoint_WhenImageIndexMatchesRun_ReturnsOnlyThatRunImages()
+    {
+        DateTime firstRun = new(2026, 12, 24, 10, 0, 0);
+        DateTime secondRun = new(2026, 12, 24, 11, 0, 0);
+        RestorePoint restorePoint = new() { FilePath = @"C:\Backups\DiskJob.ssb", ImageIndex = 3 };
+
+        IReadOnlyList<NativeBackupMountManager.SsbImageInfoResult> images =
+        [
+            new NativeBackupMountManager.SsbImageInfoResult { ImageIndex = 1, RestoreMetadata = new NativeBackupMountManager.ImageRestoreMetadata { BackupStartTime = firstRun } },
+            new NativeBackupMountManager.SsbImageInfoResult { ImageIndex = 2, RestoreMetadata = new NativeBackupMountManager.ImageRestoreMetadata { BackupStartTime = firstRun } },
+            new NativeBackupMountManager.SsbImageInfoResult { ImageIndex = 3, RestoreMetadata = new NativeBackupMountManager.ImageRestoreMetadata { BackupStartTime = secondRun } },
+            new NativeBackupMountManager.SsbImageInfoResult { ImageIndex = 4, RestoreMetadata = new NativeBackupMountManager.ImageRestoreMetadata { BackupStartTime = secondRun } }
+        ];
+
+        IReadOnlyList<NativeBackupMountManager.SsbImageInfoResult> selected = RestoreWorkflowHelper.SelectImagesForRestorePoint(restorePoint, images);
+
+        Assert.Equal(2, selected.Count);
+        Assert.Equal(3, selected[0].ImageIndex);
+        Assert.Equal(4, selected[1].ImageIndex);
+    }
+
+    [Fact]
+    public void SelectImagesForRestorePoint_WhenImageIndexMissingTimestamp_FallsBackToSingleImage()
+    {
+        RestorePoint restorePoint = new() { FilePath = @"C:\Backups\VolumeJob.ssb", ImageIndex = 2 };
+
+        IReadOnlyList<NativeBackupMountManager.SsbImageInfoResult> images =
+        [
+            new NativeBackupMountManager.SsbImageInfoResult { ImageIndex = 1, RestoreMetadata = new NativeBackupMountManager.ImageRestoreMetadata { BackupStartTime = new DateTime(2026, 12, 24, 10, 0, 0) } },
+            new NativeBackupMountManager.SsbImageInfoResult { ImageIndex = 2, RestoreMetadata = new NativeBackupMountManager.ImageRestoreMetadata() }
+        ];
+
+        IReadOnlyList<NativeBackupMountManager.SsbImageInfoResult> selected = RestoreWorkflowHelper.SelectImagesForRestorePoint(restorePoint, images);
+
+        Assert.Single(selected);
+        Assert.Equal(2, selected[0].ImageIndex);
     }
 
     [Fact]

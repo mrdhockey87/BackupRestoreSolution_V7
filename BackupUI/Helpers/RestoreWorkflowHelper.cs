@@ -225,7 +225,8 @@ namespace SecureServerBackup.Helpers
 					return [];
 				}
 
-				return [.. Images
+				IReadOnlyList<SsbImageInfoResult> selectedRestorePointImages = SelectImagesForRestorePoint(restorePoint, Images);
+				return [.. selectedRestorePointImages
 					.Where(image => image.ImageIndex > 0)
 					.Select((image, idx) => new VolumeInfo
 					{
@@ -261,6 +262,64 @@ namespace SecureServerBackup.Helpers
 			{
 				return [];
 			}
+		}
+
+		internal static IReadOnlyList<SsbImageInfoResult> SelectImagesForRestorePoint(
+			RestorePoint restorePoint,
+			IReadOnlyList<SsbImageInfoResult> archiveImages)
+		{
+			ArgumentNullException.ThrowIfNull(restorePoint);
+			ArgumentNullException.ThrowIfNull(archiveImages);
+
+			if (archiveImages.Count == 0)
+			{
+				return [];
+			}
+
+			if (restorePoint.ImageIndex > 0)
+			{
+				SsbImageInfoResult? selectedImage = archiveImages.FirstOrDefault(image => image.ImageIndex == restorePoint.ImageIndex);
+				if (selectedImage == null)
+				{
+					return [];
+				}
+
+				DateTime? selectedBackupStartTime = selectedImage.RestoreMetadata?.BackupStartTime;
+				if (selectedBackupStartTime.HasValue)
+				{
+					IReadOnlyList<SsbImageInfoResult> matchingImages = [.. archiveImages
+						.Where(image => image.RestoreMetadata?.BackupStartTime.HasValue == true)
+						.Where(image => AreSameRestorePointTimestamp(image.RestoreMetadata!.BackupStartTime!.Value, selectedBackupStartTime.Value))
+						.OrderBy(image => image.ImageIndex)];
+
+					if (matchingImages.Count > 0)
+					{
+						return matchingImages;
+					}
+				}
+
+				return [selectedImage];
+			}
+
+			if (restorePoint.Timestamp != default)
+			{
+				IReadOnlyList<SsbImageInfoResult> matchingByTimestamp = [.. archiveImages
+					.Where(image => image.RestoreMetadata?.BackupStartTime.HasValue == true)
+					.Where(image => AreSameRestorePointTimestamp(image.RestoreMetadata!.BackupStartTime!.Value, restorePoint.Timestamp))
+					.OrderBy(image => image.ImageIndex)];
+
+				if (matchingByTimestamp.Count > 0)
+				{
+					return matchingByTimestamp;
+				}
+			}
+
+			return [.. archiveImages.OrderBy(image => image.ImageIndex)];
+		}
+
+		private static bool AreSameRestorePointTimestamp(DateTime left, DateTime right)
+		{
+			return Math.Abs((left - right).TotalSeconds) < 1;
 		}
 
 		internal static bool IsSelectedFilesBackupArchive(string backupPath)

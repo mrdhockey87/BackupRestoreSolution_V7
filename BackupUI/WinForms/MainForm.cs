@@ -863,12 +863,13 @@ namespace SecureServerBackup.WinForms
 					return;
 				}
 
-				if (RestoreWorkflowHelper.DetermineRestoreTargetKind(
-					restoreSelection.RestorePoint.BackupType,
-					restoreSelection.RestorePoint.FilePath,
-					restoreSelection.ScopeKind == RestoreScopeKind.SelectedItems && restoreSelection.SelectedItems.Count > 0
-						? restoreSelection.SelectedItems
-						: RestoreWorkflowHelper.GetBackupItemsForRestorePoint(restoreSelection.RestorePoint)) == RestoreTargetKind.FileOrFolder)
+				bool openFileRestoreForm = restoreSelection.ScopeKind == RestoreScopeKind.SelectedItems ||
+					(restoreSelection.ScopeKind == RestoreScopeKind.All &&
+					 RestoreWorkflowHelper.IsFileFolderBackupType(
+						restoreSelection.RestorePoint.BackupType,
+						restoreSelection.RestorePoint.FilePath));
+
+				if (openFileRestoreForm)
 				{
 					using RestoreFileSelectionForm restoreForm = new(restoreSelection);
 					Util.Util.CenterForm(restoreForm, this);
@@ -899,6 +900,38 @@ namespace SecureServerBackup.WinForms
 
 				RestorePoint selectedRestorePoint = restorePointForm.SelectedRestorePoint;
 
+				// Pre-compute metadata for RestoreImageSelectionForm to avoid redundant work
+				bool isHyperVBackupPoint = HyperVRestorePointHelper.IsHyperVBackupPoint(selectedRestorePoint.FilePath);
+				NativeBackupMountManager.RestoreDiskPlan? preLoadedDiskRestorePlan = null;
+				RestoreTargetKind? preComputedTargetKind = null;
+
+				try
+				{
+					using var preparedBackup = EncryptedBackupFileService.PrepareForRead(null, selectedRestorePoint.FilePath, Path.GetFileNameWithoutExtension(selectedRestorePoint.FilePath));
+					var planResult = NativeBackupMountManager.BuildDiskRestorePlan(preparedBackup.WorkingPath);
+					if (planResult.Success)
+					{
+						preLoadedDiskRestorePlan = planResult.Plan;
+						preComputedTargetKind = preLoadedDiskRestorePlan.Volumes.Count > 1 ? RestoreTargetKind.Disk : RestoreTargetKind.Volume;
+					}
+				}
+				catch { }
+
+				// Also compute target kind based on backup type for incremental backups
+				if (!preComputedTargetKind.HasValue)
+				{
+					if (RestoreWorkflowHelper.IsFileFolderBackupType(backup.BackupType, selectedRestorePoint.FilePath))
+					{
+						preComputedTargetKind = RestoreTargetKind.FileOrFolder;
+					}
+					else
+					{
+						// For volume/disk backups, determine based on volume count
+						var volumes = await Task.Run(() => RestoreWorkflowHelper.GetBackupVolumesForRestorePoint(selectedRestorePoint));
+						preComputedTargetKind = volumes.Count > 1 ? RestoreTargetKind.Disk : RestoreTargetKind.Volume;
+					}
+				}
+
 				// Show one type-specific scope dialog — never two.
 				if (RestoreWorkflowHelper.IsFileFolderBackupType(backup.BackupType, selectedRestorePoint.FilePath))
 				{
@@ -921,7 +954,10 @@ namespace SecureServerBackup.WinForms
 							Backup = backup,
 							RestorePoint = selectedRestorePoint,
 							RequireAlternateDestination = requireAlternateDestination,
-							ScopeKind = RestoreScopeKind.All
+							ScopeKind = RestoreScopeKind.All,
+							IsHyperVBackupPoint = isHyperVBackupPoint,
+							PreDeterminedTargetKind = RestoreTargetKind.FileOrFolder,
+							PreLoadedDiskRestorePlan = preLoadedDiskRestorePlan
 						};
 					}
 					// No → fall through to item picker below
@@ -950,7 +986,8 @@ namespace SecureServerBackup.WinForms
 						{
 							if (volumes.Count > 1)
 							{
-								using RestoreVolumeSelectionForm volumeForm = new(volumes, true, "Select the volume or full set of volumes to restore from this restore point.");
+								bool allowFullDiskSelection = ShouldAllowFullDiskVolumeSelection(backup);
+								using RestoreVolumeSelectionForm volumeForm = new(volumes, allowFullDiskSelection, "Select the volume(s) to restore from this restore point.");
 								Util.Util.CenterForm(volumeForm, this);
 								if (volumeForm.ShowDialog(this) != DialogResult.OK || !volumeForm.Confirmed)
 								{
@@ -964,26 +1001,34 @@ namespace SecureServerBackup.WinForms
 									return null;
 								}
 
-								return new RestoreSelectionContext
-								{
-									Backup = backup,
-									RestorePoint = selectedRestorePoint,
-									RequireAlternateDestination = requireAlternateDestination,
-									ScopeKind = RestoreScopeKind.SelectedVolumes,
-									SelectedVolumes = selectedVolumes
-								};
-							}
-							else
-							{
-								return new RestoreSelectionContext
-								{
-									Backup = backup,
-									RestorePoint = selectedRestorePoint,
-									RequireAlternateDestination = requireAlternateDestination,
-									ScopeKind = RestoreScopeKind.SelectedVolumes,
-									SelectedVolumes = volumes
-								};
-							}
+										return new RestoreSelectionContext
+										{
+										Backup = backup,
+										RestorePoint = selectedRestorePoint,
+										RequireAlternateDestination = requireAlternateDestination,
+										ScopeKind = RestoreScopeKind.SelectedVolumes,
+										SelectedVolumes = selectedVolumes,
+										IsHyperVBackupPoint = isHyperVBackupPoint,
+										PreDeterminedTargetKind = selectedVolumes.Count > 1 ? RestoreTargetKind.Disk : RestoreTargetKind.Volume,
+										PreLoadedDiskRestorePlan = preLoadedDiskRestorePlan,
+										BackupSourceVolumes = volumes
+									};
+									}
+									else
+									{
+										return new RestoreSelectionContext
+										{
+											Backup = backup,
+											RestorePoint = selectedRestorePoint,
+											RequireAlternateDestination = requireAlternateDestination,
+											ScopeKind = RestoreScopeKind.SelectedVolumes,
+											SelectedVolumes = volumes,
+											IsHyperVBackupPoint = isHyperVBackupPoint,
+											PreDeterminedTargetKind = RestoreTargetKind.Volume,
+											PreLoadedDiskRestorePlan = preLoadedDiskRestorePlan,
+											BackupSourceVolumes = volumes
+										};
+									}
 						}
 						// No → fall through to item picker below
 					}
@@ -1020,9 +1065,32 @@ namespace SecureServerBackup.WinForms
 					RestorePoint = selectedRestorePoint,
 					RequireAlternateDestination = requireAlternateDestination,
 					ScopeKind = RestoreScopeKind.SelectedItems,
-					SelectedItems = itemForm.SelectedItems
+					SelectedItems = itemForm.SelectedItems,
+					IsHyperVBackupPoint = isHyperVBackupPoint,
+					PreDeterminedTargetKind = preComputedTargetKind,
+					PreLoadedDiskRestorePlan = preLoadedDiskRestorePlan
 				};
 			}
+		}
+
+		private bool ShouldAllowFullDiskVolumeSelection(AvailableBackupInfo backup)
+		{
+			ArgumentNullException.ThrowIfNull(backup);
+
+			BackupJob? matchingJob = jobManager.GetAllJobs().FirstOrDefault(j =>
+				string.Equals(j.Name, backup.BackupName, StringComparison.OrdinalIgnoreCase) &&
+				!string.IsNullOrWhiteSpace(j.DestinationPath) &&
+				backup.BackupPath.StartsWith(j.DestinationPath, StringComparison.OrdinalIgnoreCase));
+
+			if (matchingJob != null)
+			{
+				return matchingJob.Target == BackupTarget.Disk || matchingJob.Target == BackupTarget.HyperV;
+			}
+
+			return string.Equals(backup.BackupType, BackupType.CloneToDisk.ToString(), StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(backup.BackupType, BackupType.CloneToVirtualDisk.ToString(), StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(backup.BackupType, BackupType.CloneHyperVSystem.ToString(), StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(backup.BackupType, BackupType.ExportHyperVSystem.ToString(), StringComparison.OrdinalIgnoreCase);
 		}
 
 		private bool IsBootRelatedBackup(AvailableBackupInfo backup)

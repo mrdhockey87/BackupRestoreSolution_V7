@@ -6,7 +6,7 @@ namespace SecureServerBackup.WinForms
 {
 	partial class RestoreVolumeSelectionForm
 	{
-		private IContainer components;
+		private IContainer components = null!;
 		private Label subtitleLabel;
 		private Label diskGroupLabel;
 		private ListView volumesListView;
@@ -34,7 +34,6 @@ namespace SecureServerBackup.WinForms
 
 		private void InitializeComponent()
 		{
-			components = new Container();
 			subtitleLabel = new Label();
 			diskGroupLabel = new Label();
 			volumesListView = new ListView();
@@ -50,74 +49,119 @@ namespace SecureServerBackup.WinForms
 			selectFullDiskButton = new Button();
 			cancelButton = new Button();
 			SuspendLayout();
-			subtitleLabel.Location = new Point(16, 16);
+			// 
+			// subtitleLabel
+			// 
+			subtitleLabel.Location = new Point(14, 14);
 			subtitleLabel.Name = "subtitleLabel";
-			subtitleLabel.Size = new Size(880, 44);
+			subtitleLabel.Size = new Size(770, 37);
 			subtitleLabel.TabIndex = 0;
-			diskGroupLabel.Location = new Point(16, 62);
+			// 
+			// diskGroupLabel
+			// 
+			diskGroupLabel.Location = new Point(14, 53);
 			diskGroupLabel.Name = "diskGroupLabel";
-			diskGroupLabel.Size = new Size(880, 36);
+			diskGroupLabel.Size = new Size(770, 31);
 			diskGroupLabel.TabIndex = 1;
+			// 
+			// volumesListView
+			// 
 			volumesListView.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
 			volumesListView.Columns.AddRange(new ColumnHeader[] { imageColumnHeader, labelColumnHeader, partitionTypeColumnHeader, fileSystemColumnHeader, sourceColumnHeader, originalSizeColumnHeader, usedSizeColumnHeader });
 			volumesListView.FullRowSelect = true;
 			volumesListView.GridLines = true;
-			volumesListView.Location = new Point(16, 108);
+			volumesListView.Location = new Point(14, 92);
 			volumesListView.MultiSelect = false;
 			volumesListView.Name = "volumesListView";
-			volumesListView.Size = new Size(880, 310);
+			volumesListView.Size = new Size(770, 264);
 			volumesListView.TabIndex = 2;
 			volumesListView.UseCompatibleStateImageBehavior = false;
 			volumesListView.View = View.Details;
 			volumesListView.DoubleClick += VolumesListView_DoubleClick;
+			// 
+			// imageColumnHeader
+			// 
 			imageColumnHeader.Text = "Image";
 			imageColumnHeader.Width = 70;
+			// 
+			// labelColumnHeader
+			// 
 			labelColumnHeader.Text = "Label";
 			labelColumnHeader.Width = 220;
+			// 
+			// partitionTypeColumnHeader
+			// 
 			partitionTypeColumnHeader.Text = "Partition Type";
 			partitionTypeColumnHeader.Width = 140;
+			// 
+			// fileSystemColumnHeader
+			// 
 			fileSystemColumnHeader.Text = "File System";
 			fileSystemColumnHeader.Width = 110;
+			// 
+			// sourceColumnHeader
+			// 
 			sourceColumnHeader.Text = "Source";
 			sourceColumnHeader.Width = 150;
+			// 
+			// originalSizeColumnHeader
+			// 
 			originalSizeColumnHeader.Text = "Original Size";
 			originalSizeColumnHeader.Width = 90;
+			// 
+			// usedSizeColumnHeader
+			// 
 			usedSizeColumnHeader.Text = "Used Size";
 			usedSizeColumnHeader.Width = 90;
-			hintLabel.Location = new Point(16, 426);
+			// 
+			// hintLabel
+			// 
+			hintLabel.Location = new Point(14, 362);
 			hintLabel.Name = "hintLabel";
-			hintLabel.Size = new Size(520, 24);
+			hintLabel.Size = new Size(431, 20);
 			hintLabel.TabIndex = 3;
 			hintLabel.Text = "Select a volume, then click Restore.";
+			// 
+			// restoreButton
+			// 
 			restoreButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-			restoreButton.Location = new Point(602, 452);
+			restoreButton.Location = new Point(490, 384);
 			restoreButton.Name = "restoreButton";
-			restoreButton.Size = new Size(96, 32);
+			restoreButton.Size = new Size(84, 27);
 			restoreButton.TabIndex = 4;
 			restoreButton.Text = "Restore";
 			restoreButton.UseVisualStyleBackColor = true;
 			restoreButton.Click += RestoreButton_Click;
+			// 
+			// selectFullDiskButton
+			// 
 			selectFullDiskButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-			selectFullDiskButton.Location = new Point(704, 452);
+			selectFullDiskButton.Location = new Point(580, 384);
 			selectFullDiskButton.Name = "selectFullDiskButton";
-			selectFullDiskButton.Size = new Size(130, 32);
+			selectFullDiskButton.Size = new Size(114, 27);
 			selectFullDiskButton.TabIndex = 5;
 			selectFullDiskButton.Text = "Select Full Disk";
 			selectFullDiskButton.UseVisualStyleBackColor = true;
 			selectFullDiskButton.Click += SelectFullDiskButton_Click;
+			// 
+			// cancelButton
+			// 
 			cancelButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
 			cancelButton.DialogResult = DialogResult.Cancel;
-			cancelButton.Location = new Point(840, 452);
+			cancelButton.Location = new Point(709, 384);
 			cancelButton.Name = "cancelButton";
-			cancelButton.Size = new Size(96, 32);
+			cancelButton.Size = new Size(84, 27);
 			cancelButton.TabIndex = 6;
 			cancelButton.Text = "Cancel";
 			cancelButton.UseVisualStyleBackColor = true;
-			AutoScaleDimensions = new SizeF(8F, 20F);
+			// 
+			// RestoreVolumeSelectionForm
+			// 
+			AutoScaleDimensions = new SizeF(7F, 17F);
 			AutoScaleMode = AutoScaleMode.Font;
 			BackColor = Color.White;
 			CancelButton = cancelButton;
-			ClientSize = new Size(920, 500);
+			ClientSize = new Size(805, 425);
 			Controls.Add(cancelButton);
 			Controls.Add(selectFullDiskButton);
 			Controls.Add(restoreButton);
@@ -128,7 +172,7 @@ namespace SecureServerBackup.WinForms
 			FormBorderStyle = FormBorderStyle.FixedDialog;
 			MaximizeBox = false;
 			MinimizeBox = false;
-			MinimumSize = new Size(920, 500);
+			MinimumSize = new Size(807, 431);
 			Name = "RestoreVolumeSelectionForm";
 			ShowInTaskbar = false;
 			StartPosition = FormStartPosition.CenterParent;

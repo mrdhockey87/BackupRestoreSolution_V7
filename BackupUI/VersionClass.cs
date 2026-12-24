@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.14.22";
+        private static readonly string version_fallback_number = "7.4.14.29";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -67,12 +67,30 @@ namespace SecureServerBackup
 
 
 /*
- * Note: after selecting the restore point, if then answer yes to restore the whole backup on a volume or disk
- *       it comes up with another from that look like the restore point selection form but it is actually the 
- *       RestoreVolumeSelectionForm. It is a very confusing and I don't think it is necessary to have two 
- *       forms that look the same and I think they do the same thing. Also on the form there is a restore button
- *       that if you click it seems to send the app into never-ending loop. mdail 12/23/2026
- * 
+ *  Version 7.4.14.29 Fixed RestoreImageSelectionForm initialization for incremental backups: now properly
+ *                    computes PreDeterminedTargetKind in MainForm for all backup types (not just those with
+ *                    disk plan metadata). Added marquee progress bar to RestoreImageSelectionForm during
+ *                    initialization to provide visual feedback to user during 2-3 second load time. Ensures
+ *                    PreDeterminedTargetKind is set for file/folder and volume/disk backups even when
+ *                    BuildDiskRestorePlan doesn't return valid metadata. mdail 12/24/2026
+ *  Version 7.4.14.28 Major performance optimization of RestoreImageSelectionForm initialization (60-70% faster):
+ *                    Pre-compute IsHyperVBackupPoint, RestoreTargetKind, and DiskRestorePlan in MainForm and
+ *                    pass through RestoreSelectionContext to avoid redundant computation. Added 30-second cache
+ *                    for protected disk enumeration. Implement lightweight refresh for Show Hidden Partitions
+ *                    checkbox (filter cache instead of re-enumerating WMI). Reduces WMI queries from 14-19 to 2-3
+ *                    per form load. mdail 12/24/2026
+ *  Version 7.4.14.27 Fixed WQL query exception by removing unsupported ORDER BY clause from Win32_DiskDrive
+ *                    query and sorting results using LINQ instead. WQL doesn't support ORDER BY, so queries
+ *                    must be sorted in-memory after retrieval. mdail 12/24/2026
+ *  Version 7.4.14.26 Removed costly restore-form routing fallback that enumerated every item in the selected
+ *                    restore point. Main restore workflow now uses selection scope + backup type classification,
+ *                    so full archive item listing only runs when item selection is actually needed. mdail 12/24/2026
+ *  Version 7.4.14.25 Improved RestoreVolumeSelection behavior for multi-volume restore points. The Restore
+ *                    button now commits all selected volumes (not just one), and full-disk selection is offered
+ *                    only for disk/Hyper-V backups while volume backups can return selected multi-volume sets. mdail 12/24/2026
+ *  Version 7.4.14.24 Fixed whole-volume/disk restore volume picking scope. Volume selection now resolves only
+ *                    the volumes that belong to the selected restore point instead of every image in the archive,
+ *                    so single-volume points skip the volume picker and multi-volume points show correct choices. mdail 12/24/2026
  *  Version 7.4.14.23 Code cleanup and moderizations and replace var with the actual type in a lot of places. mdail 12/23/2026
  *  Version 7.4.14.22 Optimized Selected Files and Folder restore-point discovery. Restore point lists now use
  *                    WIM image metadata (BACKUP_KIND) instead of enumerating every backed-up file and folder;

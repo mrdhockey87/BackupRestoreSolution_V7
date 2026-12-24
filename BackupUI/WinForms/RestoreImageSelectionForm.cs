@@ -27,9 +27,14 @@ namespace SecureServerBackup.WinForms
 		private const string RestoreLogJobName = "[Restore]";
 		private static bool IsInDesignMode => LicenseManager.UsageMode == LicenseUsageMode.Designtime;
 
+		// Cache for protected disk indexes to avoid repeated WMI queries
+		private static List<int>? cachedProtectedDiskIndexes;
+		private static long lastProtectedDiskIndexesCacheTime = 0;
+		private const long CACHE_DURATION_MS = 30000; // 30 seconds
+
 		private readonly RestoreSelectionContext restoreSelection;
 
-		private readonly List<TargetChoice> restoreTargets = new();
+		private readonly List<TargetChoice> restoreTargets = [];
 		private RestoreTargetKind restoreTargetKind;
 		private NativeBackupMountManager.RestoreDiskPlan? diskRestorePlan;
 		private bool isHyperVBackupPoint;
@@ -38,6 +43,10 @@ namespace SecureServerBackup.WinForms
 		private int? selectedTargetDiskNumber;
 		private VolumeInfo? selectedRestoreVolume;
 		private IReadOnlyList<VolumeInfo>? selectedRestoreDiskGroup;
+
+		// Progress bar for initialization feedback
+		private ProgressBar? initProgressBar;
+		private Label? initStatusLabel;
 
 		public RestoreImageSelectionForm() : this(CreateDesignTimeRestoreSelection())
 		{
@@ -110,13 +119,14 @@ namespace SecureServerBackup.WinForms
 			UpdateRestoreModeFromSelection();
 		}
 
-		private async void ShowHiddenCheckBox_CheckedChanged(object? sender, EventArgs e)
+		private void ShowHiddenCheckBox_CheckedChanged(object? sender, EventArgs e)
 		{
 			showHiddenPartitions = showHiddenCheckBox.Checked;
 
 			try
 			{
-				await LoadRestoreTargetsAsync();
+				// Filter existing targets instead of re-enumerating WMI
+				RefreshTargetDisplayWithoutEnumeration();
 			}
 			catch (Exception ex)
 			{
@@ -219,14 +229,25 @@ namespace SecureServerBackup.WinForms
 
 		private async Task InitializeAsync()
 		{
-			await LoadBackupStateAsync();
-			PopulateRestoreModes();
-			LoadAvailableHyperVVirtualMachines();
-			LoadNonRunningHyperVVms();
-			ApplyHyperVDefaults();
-			await LoadRestoreTargetsAsync();
-			UpdatePanels();
-			UpdateActionState();
+			try
+			{
+				ShowInitializationProgress();
+				await LoadBackupStateAsync();
+				UpdateProgressStatus("Populating restore modes...");
+				PopulateRestoreModes();
+				UpdateProgressStatus("Loading Hyper-V virtual machines...");
+				LoadAvailableHyperVVirtualMachines();
+				LoadNonRunningHyperVVms();
+				ApplyHyperVDefaults();
+				UpdateProgressStatus("Loading restore targets...");
+				await LoadRestoreTargetsAsync();
+				UpdatePanels();
+				UpdateActionState();
+			}
+			finally
+			{
+				HideInitializationProgress();
+			}
 		}
 
 		private string BuildSummaryText()
@@ -246,21 +267,33 @@ namespace SecureServerBackup.WinForms
 
 		private async Task LoadBackupStateAsync()
 		{
-			isHyperVBackupPoint = HyperVRestorePointHelper.IsHyperVBackupPoint(restoreSelection.RestorePoint.FilePath);
+			// Use pre-computed values from RestoreSelectionContext if available
+			isHyperVBackupPoint = restoreSelection.IsHyperVBackupPoint;
+			diskRestorePlan = restoreSelection.PreLoadedDiskRestorePlan;
 
-			await Task.Run(() =>
+			// Only recompute if not provided (backward compatibility for edge cases)
+			if (!isHyperVBackupPoint && string.IsNullOrEmpty(restoreSelection.RestorePoint.FilePath) == false)
 			{
-				try
+				isHyperVBackupPoint = HyperVRestorePointHelper.IsHyperVBackupPoint(restoreSelection.RestorePoint.FilePath);
+			}
+
+			if (diskRestorePlan == null && string.IsNullOrEmpty(restoreSelection.RestorePoint.FilePath) == false)
+			{
+				// Fallback: compute in background if needed (should rarely happen)
+				await Task.Run(() =>
 				{
-					using var preparedBackup = EncryptedBackupFileService.PrepareForReadForWinForms(this, restoreSelection.RestorePoint.FilePath, Path.GetFileNameWithoutExtension(restoreSelection.RestorePoint.FilePath), restoreSelection.Backup.ProtectedEncryptionPassword);
-					var planResult = NativeBackupMountManager.BuildDiskRestorePlan(preparedBackup.WorkingPath);
-					diskRestorePlan = planResult.Success ? planResult.Plan : null;
-				}
-				catch
-				{
-					diskRestorePlan = null;
-				}
-			});
+					try
+					{
+						using var preparedBackup = EncryptedBackupFileService.PrepareForReadForWinForms(this, restoreSelection.RestorePoint.FilePath, Path.GetFileNameWithoutExtension(restoreSelection.RestorePoint.FilePath), restoreSelection.Backup.ProtectedEncryptionPassword);
+						var planResult = NativeBackupMountManager.BuildDiskRestorePlan(preparedBackup.WorkingPath);
+						diskRestorePlan = planResult.Success ? planResult.Plan : null;
+					}
+					catch
+					{
+						diskRestorePlan = null;
+					}
+				});
+			}
 		}
 
 		private void PopulateRestoreModes()
@@ -296,11 +329,19 @@ namespace SecureServerBackup.WinForms
 
 		private RestoreTargetKind DetermineInitialRestoreTargetKind()
 		{
+			// Use pre-computed value from MainForm if available (avoids GetBackupItemsForRestorePoint call)
+			if (restoreSelection.PreDeterminedTargetKind.HasValue)
+			{
+				return restoreSelection.PreDeterminedTargetKind.Value;
+			}
+
+			// Fallback: use disk plan metadata if available
 			if (diskRestorePlan?.HasMetadata == true)
 			{
 				return diskRestorePlan.Volumes.Count > 1 ? RestoreTargetKind.Disk : RestoreTargetKind.Volume;
 			}
 
+			// Last resort: compute from backup items (original logic, should rarely be reached)
 			IReadOnlyList<string> backupItems = RestoreWorkflowHelper.GetBackupItemsForRestorePoint(restoreSelection.RestorePoint);
 			return RestoreWorkflowHelper.DetermineRestoreTargetKind(
 				restoreSelection.RestorePoint.BackupType,
@@ -317,9 +358,12 @@ namespace SecureServerBackup.WinForms
 			{
 				await Task.Run(() =>
 				{
-					HashSet<int> protectedDisks = new HashSet<int>(GetProtectedDiskIndexes());
-					using var diskSearcher = new ManagementObjectSearcher("SELECT * FROM Win32_DiskDrive ORDER BY Index");
-					foreach (ManagementObject disk in diskSearcher.Get())
+					HashSet<int> protectedDisks = [.. GetProtectedDiskIndexes()];
+					using var diskSearcher = new ManagementObjectSearcher("SELECT * FROM Win32_DiskDrive");
+					var disks = diskSearcher.Get().OfType<ManagementObject>()
+						.OrderBy(d => int.TryParse(d["Index"]?.ToString(), out int idx) ? idx : int.MaxValue)
+						.ToList();
+					foreach (ManagementObject disk in disks)
 					{
 						if (!int.TryParse(disk["Index"]?.ToString(), out int diskIndex))
 						{
@@ -369,6 +413,38 @@ namespace SecureServerBackup.WinForms
 			{
 				targetListView.EndUpdate();
 			}
+			HandleTargetSelectionChanged();
+		}
+
+		private void RefreshTargetDisplayWithoutEnumeration()
+		{
+			targetListView.BeginUpdate();
+			try
+			{
+				targetListView.Items.Clear();
+
+				// Filter existing targets based on showHiddenPartitions setting
+				var visibleTargets = restoreTargets
+					.Where(t => !t.IsHiddenPartition || showHiddenPartitions)
+					.ToList();
+
+				// Repopulate ListView with filtered targets
+				foreach (TargetChoice target in visibleTargets)
+				{
+					var item = new ListViewItem(target.ItemType == DriveTreeItemType.Disk ? "Disk" : "Volume");
+					item.SubItems.Add(target.Name);
+					item.SubItems.Add(target.Path);
+					item.SubItems.Add(FormatSize(target.Size));
+					item.SubItems.Add(target.Notes);
+					item.Tag = target;
+					targetListView.Items.Add(item);
+				}
+			}
+			finally
+			{
+				targetListView.EndUpdate();
+			}
+
 			HandleTargetSelectionChanged();
 		}
 
@@ -445,7 +521,8 @@ namespace SecureServerBackup.WinForms
 							Name = partition["Type"]?.ToString() ?? "Hidden Partition",
 							Path = string.Empty,
 							Size = partitionSize,
-							Notes = "Hidden"
+							Notes = "Hidden",
+							IsHiddenPartition = true
 						});
 					}
 				}
@@ -1627,6 +1704,21 @@ namespace SecureServerBackup.WinForms
 
 		private List<int> GetProtectedDiskIndexes()
 		{
+			// Return cached result if still valid (30-second TTL)
+			long now = Environment.TickCount64;
+			if (cachedProtectedDiskIndexes != null && (now - lastProtectedDiskIndexesCacheTime) < CACHE_DURATION_MS)
+			{
+				return cachedProtectedDiskIndexes;
+			}
+
+			// Recompute and cache the results
+			cachedProtectedDiskIndexes = ComputeProtectedDiskIndexes();
+			lastProtectedDiskIndexesCacheTime = now;
+			return cachedProtectedDiskIndexes;
+		}
+
+		private List<int> ComputeProtectedDiskIndexes()
+		{
 			var indexes = new List<int>();
 			try
 			{
@@ -2061,6 +2153,64 @@ namespace SecureServerBackup.WinForms
 			}
 		}
 
+		private void ShowInitializationProgress()
+		{
+			// Create progress bar on the content host panel
+			initProgressBar = new ProgressBar
+			{
+				Style = ProgressBarStyle.Marquee,
+				MarqueeAnimationSpeed = 30,
+				Height = 25,
+				Left = 0,
+				Top = 0,
+				Width = contentHostPanel.Width,
+				Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+			};
+
+			initStatusLabel = new Label
+			{
+				Text = "Loading restore targets...",
+				AutoSize = false,
+				TextAlign = ContentAlignment.MiddleCenter,
+				Left = 0,
+				Top = initProgressBar.Bottom + 5,
+				Width = contentHostPanel.Width,
+				Height = 25,
+				Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+				ForeColor = SystemColors.ControlText
+			};
+
+			contentHostPanel.Controls.Add(initProgressBar);
+			contentHostPanel.Controls.Add(initStatusLabel);
+			contentHostPanel.Refresh();
+		}
+
+		private void UpdateProgressStatus(string status)
+		{
+			if (initStatusLabel != null)
+			{
+				initStatusLabel.Text = status;
+				initStatusLabel.Refresh();
+			}
+		}
+
+		private void HideInitializationProgress()
+		{
+			if (initProgressBar != null)
+			{
+				contentHostPanel.Controls.Remove(initProgressBar);
+				initProgressBar.Dispose();
+				initProgressBar = null;
+			}
+
+			if (initStatusLabel != null)
+			{
+				contentHostPanel.Controls.Remove(initStatusLabel);
+				initStatusLabel.Dispose();
+				initStatusLabel = null;
+			}
+		}
+
 		private sealed class TargetChoice
 		{
 			public DriveTreeItemType ItemType { get; init; }
@@ -2069,6 +2219,7 @@ namespace SecureServerBackup.WinForms
 			public string Path { get; init; } = string.Empty;
 			public long Size { get; init; }
 			public string Notes { get; init; } = string.Empty;
+			public bool IsHiddenPartition { get; init; }
 		}
 
 		private sealed class RestoreModeOption
