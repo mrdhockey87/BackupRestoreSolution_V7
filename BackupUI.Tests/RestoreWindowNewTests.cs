@@ -614,7 +614,7 @@ public sealed class BackupWindowNewTreeTests : IDisposable
     }
 
     [Fact]
-    public void CreateRestorePointsForBackupFile_WhenArchiveContainsTwoVolumesWithoutRestoreMetadata_ReturnsOnePointPerVolume()
+    public void CreateRestorePointsForBackupFile_WhenArchiveContainsTwoVolumesWithoutRestoreMetadata_ReturnsSinglePointForAllVolumes()
     {
         DateTime timestamp = new(2026, 5, 18, 10, 30, 0);
         IReadOnlyList<RestorePointArchiveImage> archiveImages =
@@ -642,11 +642,10 @@ public sealed class BackupWindowNewTreeTests : IDisposable
             1,
             archiveImages);
 
-        Assert.Equal(2, restorePoints.Count);
-        Assert.Equal("Point 1: Incremental Backup - System", restorePoints[0].DisplayName);
-        Assert.Equal(1, restorePoints[0].ImageIndex);
-        Assert.Equal("Point 2: Incremental Backup - Data", restorePoints[1].DisplayName);
-        Assert.Equal(2, restorePoints[1].ImageIndex);
+        // Disk/volume backups with multiple images should collapse to a single restore point
+        RestorePoint restorePoint = Assert.Single(restorePoints);
+        Assert.Equal("Point 1: Incremental Backup", restorePoint.DisplayName);
+        Assert.Equal(0, restorePoint.ImageIndex); // No specific image index for grouped restore points
     }
 
     [Fact]

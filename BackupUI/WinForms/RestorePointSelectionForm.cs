@@ -51,7 +51,7 @@ namespace SecureServerBackup.WinForms
 			try
 			{
 				_restorePoints = await Task.Run(() =>
-					RestoreWorkflowHelper.GetRestorePointsForBackup(Backup.BackupPath));
+					RestoreWorkflowHelper.GetRestorePointsForBackup(Backup.BackupPath, Backup.BackupName));
 
 				restorePointsListBox!.BeginUpdate();
 				restorePointsListBox.Items.Clear();

@@ -28,6 +28,11 @@ namespace SecureServerBackup.Helpers
 
 		internal static IReadOnlyList<RestorePoint> GetRestorePointsForBackup(string backupPath)
 		{
+			return GetRestorePointsForBackup(backupPath, backupJobName: null);
+		}
+
+		internal static IReadOnlyList<RestorePoint> GetRestorePointsForBackup(string backupPath, string? backupJobName)
+		{
 			ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
 
 			// Get archive images - required for all restore points (calls GetImageInfoWithRestoreMetadata)
@@ -44,13 +49,14 @@ namespace SecureServerBackup.Helpers
 					timestamp,
 					startingPointNumber: 1,
 					archiveImages,
-					forceSingleRestorePoint: false);
+					forceSingleRestorePoint: false,
+					backupJobName: backupJobName);
 			}
 
 			// For non-selected-files backups, determine type from filename pattern.
 			string backupType = DetermineBackupTypeForPath(backupPath);
 
-			return CreateRestorePointsForBackupFile(backupPath, backupType, timestamp, startingPointNumber: 1, archiveImages, forceSingleRestorePoint: false);
+			return CreateRestorePointsForBackupFile(backupPath, backupType, timestamp, startingPointNumber: 1, archiveImages, forceSingleRestorePoint: false, backupJobName: backupJobName);
 		}
 
 		internal static string DetermineBackupTypeForArchive(string backupPath, IReadOnlyList<string> backupItems)
@@ -368,23 +374,38 @@ namespace SecureServerBackup.Helpers
 
 		internal static IReadOnlyList<RestorePoint> CreateRestorePointsForBackupFile(
 			string backupPath, string backupType, DateTime timestamp, int startingPointNumber,
-			IReadOnlyList<RestorePointArchiveImage>? archiveImages = null, bool forceSingleRestorePoint = false)
+			IReadOnlyList<RestorePointArchiveImage>? archiveImages = null, bool forceSingleRestorePoint = false,
+			string? backupJobName = null)
 		{
 			ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
 			ArgumentException.ThrowIfNullOrWhiteSpace(backupType);
+
+			// If backup type is "Unknown" and we have a job name, use the job name instead
+			string displayType = backupType;
+			if (string.Equals(backupType, "Unknown", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(backupJobName))
+			{
+				displayType = backupJobName;
+			}
 
 			List<RestorePoint> restorePointsForBackup = [];
 			IReadOnlyList<RestorePointArchiveImage> orderedArchiveImages = OrderRestorePointArchiveImages(archiveImages);
 
 			bool isSelectedFilesBackupType = string.Equals(backupType, "Selected Files", StringComparison.OrdinalIgnoreCase);
+			bool isDiskVolumeBackup = IsDiskVolumeBackup(orderedArchiveImages);
 
+			// Collapse to single restore point if:
+			// 1. Explicitly forced, OR
+			// 2. No archive images available, OR
+			// 3. It's a disk/volume backup (always use single point regardless of metadata), OR
+			// 4. It's NOT a selected-files backup AND metadata says to collapse
 			if (forceSingleRestorePoint ||
 				orderedArchiveImages.Count == 0 ||
+				isDiskVolumeBackup ||
 				(!isSelectedFilesBackupType && ShouldCollapseArchiveImagesToSingleRestorePoint(orderedArchiveImages)))
 			{
 				restorePointsForBackup.Add(new RestorePoint
 				{
-					DisplayName = $"Point {startingPointNumber}: {backupType} Backup",
+					DisplayName = $"Point {startingPointNumber}: {displayType} Backup",
 					Description = $"Created: {timestamp:yyyy-MM-dd HH:mm:ss}",
 					BackupType = backupType,
 					FilePath = backupPath,
@@ -400,7 +421,7 @@ namespace SecureServerBackup.Helpers
 				string volumeDisplay = GetRestorePointVolumeDisplayName(archiveImage);
 				restorePointsForBackup.Add(new RestorePoint
 				{
-					DisplayName = $"Point {pointNumber}: {backupType} Backup - {volumeDisplay}",
+					DisplayName = $"Point {pointNumber}: {displayType} Backup - {volumeDisplay}",
 					Description = $"Created: {timestamp:yyyy-MM-dd HH:mm:ss}",
 					BackupType = backupType,
 					FilePath = backupPath,
@@ -691,6 +712,27 @@ namespace SecureServerBackup.Helpers
 			}
 
 			return archiveImages.Any(image => image.CollapseToSingleRestorePoint);
+		}
+
+		private static bool IsDiskVolumeBackup(IReadOnlyList<RestorePointArchiveImage> archiveImages)
+		{
+			if (archiveImages == null || archiveImages.Count <= 1)
+			{
+				return false;
+			}
+
+			// A disk/volume backup has multiple images and is NOT a file/folder backup.
+			// File/folder backups have BackupKind = "FILE_FOLDER_IMAGE"
+			// Disk/volume backups have VolumeIndex > 0 or SourceVolumeMountPath set
+			bool isFileFolderBackup = archiveImages.Any(image => string.Equals(image.BackupKind, "FILE_FOLDER_IMAGE", StringComparison.OrdinalIgnoreCase));
+
+			if (isFileFolderBackup)
+			{
+				return false;
+			}
+
+			// Check if any image has volume indicators (VolumeIndex or SourceVolumeMountPath)
+			return archiveImages.Any(image => image.VolumeIndex > 0 || !string.IsNullOrWhiteSpace(image.SourceVolumeMountPath));
 		}
 
 		private static IReadOnlyList<RestorePointArchiveImage> OrderRestorePointArchiveImages(IReadOnlyList<RestorePointArchiveImage>? archiveImages)

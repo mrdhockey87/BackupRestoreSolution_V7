@@ -10,7 +10,7 @@ namespace SecureServerBackup
     static class VersionClass
     {
         public static string version_word = "Version:";
-        private static readonly string version_fallback_number = "7.4.14.29";
+        private static readonly string version_fallback_number = "7.4.14.31";
         public static string version_string = GetAssemblyVersion();
 
         static public string GetVersion()
@@ -67,6 +67,21 @@ namespace SecureServerBackup
 
 
 /*
+ *  Version 7.4.14.31 Fixed multi-volume disk backups creating multiple restore points.
+ *                    Previously, when backing up a disk with multiple volumes (e.g., C: and D:),
+ *                    the restore workflow would create separate restore points for each volume
+ *                    instead of combining them into a single restore point per backup run.
+ *                    Updated CreateRestorePointsForBackupFile() to always collapse disk/volume
+ *                    backups into a single restore point regardless of metadata, while maintaining
+ *                    separate restore points for selected-files backups that need per-volume
+ *                    granularity. Added IsDiskVolumeBackup() helper to detect multi-image
+ *                    disk/volume backups by checking for VolumeIndex or SourceVolumeMountPath. mdail 12/26/2026
+ *  Version 7.4.14.30 Fixed restore point display names to show actual backup job name instead of "Unknown Backup".
+ *                    When backup type could not be determined from filename, the display name now uses the backup
+ *                    job name from AvailableBackupInfo instead of showing "Unknown". Updated GetRestorePointsForBackup
+ *                    to accept optional backupJobName parameter and pass it through CreateRestorePointsForBackupFile
+ *                    method. When DisplayName is constructed and backupType is "Unknown", it now uses the job name
+ *                    for more user-friendly restore point identification. mdail 12/26/2026
  *  Version 7.4.14.29 Fixed RestoreImageSelectionForm initialization for incremental backups: now properly
  *                    computes PreDeterminedTargetKind in MainForm for all backup types (not just those with
  *                    disk plan metadata). Added marquee progress bar to RestoreImageSelectionForm during
